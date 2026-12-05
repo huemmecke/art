@@ -1,0 +1,55 @@
+{
+  "schema": "huemmecke.catalog.sidecar/v0",
+  "asset_id": "MH-TL-2024-STUDIO-01",
+  "media_type": "video",
+  "source": {
+    "original_path": "inbox/martin-huemmecke_art-timelaps_5.mp4",
+    "captured_at": null,
+    "ingested_at": "2026-12-05T21:10:00+01:00"
+  },
+  "identity": {
+    "qr_raw": "MH-TL-2024-STUDIO-01",
+    "qr_ok": true
+  },
+  "creation_year": {
+    "value": 2024,
+    "source": "ocr",
+    "confidence": 0.7,
+    "needs_review": true
+  },
+  "orientation": {
+    "applied_degrees": 0,
+    "exif_orientation": 1
+  },
+  "catalog": {
+    "title": "Studio Timelapse",
+    "description": "Beispiel-Sidecar für Timelapse mit Keyframes.",
+    "keywords": ["timelapse", "studio", "entstehung"],
+    "series": null,
+    "language": "de"
+  },
+  "derivatives": {
+    "master": "masters/MH-TL-2024-STUDIO-01.mp4",
+    "highres": null,
+    "web": "derivatives/proxy/MH-TL-2024-STUDIO-01.mp4",
+    "thumb": "derivatives/poster/MH-TL-2024-STUDIO-01.jpg"
+  },
+  "video": {
+    "duration_sec": 0,
+    "proxy": "derivatives/proxy/MH-TL-2024-STUDIO-01.mp4",
+    "poster": "derivatives/poster/MH-TL-2024-STUDIO-01.jpg",
+    "keyframes": [
+      "derivatives/keyframes/MH-TL-2024-STUDIO-01_0001.jpg",
+      "derivatives/keyframes/MH-TL-2024-STUDIO-01_0002.jpg"
+    ]
+  },
+  "models": {
+    "vision": "Qwen2.5-VL-7B-MLX",
+    "ocr": "easyocr",
+    "processed_at": "2026-12-05T21:15:00+01:00"
+  },
+  "review": {
+    "flags": ["year_uncertain"],
+    "notes": "Fixture only"
+  }
+}

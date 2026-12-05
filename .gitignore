@@ -6,3 +6,8 @@
 !.env.example
 
 eva-mats/
+
+__pycache__/
+*.py[cod]
+.catalog-data/
+CatalogData/

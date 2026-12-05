@@ -1,0 +1,46 @@
+{
+  "schema": "huemmecke.catalog.sidecar/v0",
+  "asset_id": "MH-2024-WOOL-01",
+  "media_type": "image",
+  "source": {
+    "original_path": "inbox/MH_artcards-scan_2024_Vol02_woolhead01.jpg",
+    "captured_at": null,
+    "ingested_at": "2026-12-05T21:00:00+01:00"
+  },
+  "identity": {
+    "qr_raw": "MH-2024-WOOL-01",
+    "qr_ok": true
+  },
+  "creation_year": {
+    "value": 2024,
+    "source": "ocr",
+    "confidence": 0.91,
+    "needs_review": false
+  },
+  "orientation": {
+    "applied_degrees": 0,
+    "exif_orientation": 1
+  },
+  "catalog": {
+    "title": "Woolhead",
+    "description": "Beispiel-Sidecar für Still-Image-Katalogisierung.",
+    "keywords": ["wolle", "porträt", "artcard"],
+    "series": "Vol02",
+    "language": "de"
+  },
+  "derivatives": {
+    "master": "masters/MH-2024-WOOL-01.jpg",
+    "highres": "derivatives/highres/MH-2024-WOOL-01.jpg",
+    "web": "derivatives/web/MH-2024-WOOL-01.webp",
+    "thumb": "derivatives/thumb/MH-2024-WOOL-01.jpg"
+  },
+  "models": {
+    "vision": "Qwen2.5-VL-7B-MLX",
+    "ocr": "easyocr",
+    "processed_at": "2026-12-05T21:05:00+01:00"
+  },
+  "review": {
+    "flags": [],
+    "notes": "Fixture only"
+  }
+}
