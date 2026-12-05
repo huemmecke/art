@@ -1,0 +1,63 @@
+# Mac Mini Setup — was wird gebraucht?
+
+Zielmaschine: **Apple Silicon Mac Mini, 32 GB**. Alles lokal, kein Notion, keine Cloud-Vision nötig.
+
+## Stack-Übersicht
+
+| Bereich | Paket / Tool | Wofür |
+|---|---|---|
+| Runtime | Python 3.12 (Homebrew) | Pipeline + Board-CLI |
+| Paketmanager | Homebrew | Systemlibs |
+| Bild | Pillow, pillow-heif, OpenCV, NumPy | Rotate, Histogramm, Render |
+| RAW | rawpy + LibRaw | RAW-Import / WB-Basis |
+| Profile | ImageMagick / libvips | ICC, sRGB-Export |
+| QR | pyzbar + zbar | Asset-ID |
+| OCR-Jahr | EasyOCR *(Fallback)* oder Apple Vision | Entstehungsjahr |
+| Video | ffmpeg | Proxy, Poster, Keyframes |
+| Vision | MLX + mlx-vlm + Qwen2.5-VL-7B | Beschreibung/Keywords |
+| Board | PyYAML + `board.py` | Tickets lokal |
+| Optional | osxphotos | Export aus Fotos.app |
+
+## Ein-Befehl-Install
+
+Im Repo-Root (art):
+
+```bash
+chmod +x catalog/scripts/bootstrap_mac.sh
+./catalog/scripts/bootstrap_mac.sh --with-model
+```
+
+Nur prüfen:
+
+```bash
+./catalog/scripts/bootstrap_mac.sh --doctor
+```
+
+## Was das Skript macht
+1. Prüft macOS + Apple Silicon  
+2. Installiert Homebrew-Pakete (ffmpeg, zbar, libheif, imagemagick, …)  
+3. Legt `catalog/.venv` an  
+4. Installiert `requirements-mac.txt`  
+5. Optional: lädt Qwen2.5-VL-7B (MLX) nach `~/CatalogModels/`  
+6. Legt `~/CatalogData/{inbox,work,masters,derivatives,sidecars,quarantine,manifests,reports}` an  
+7. Schreibt `doctor`-Report  
+
+## Speicher grob
+| Teil | Größe |
+|---|---|
+| Python-venv + Libs | ~1–3 GB |
+| EasyOCR-Modelle | ~100–500 MB |
+| Qwen2.5-VL-7B (quantisiert) | oft **~8–16 GB** |
+| CatalogData (3000 Assets) | hängt von Originalen/Ableitungen ab |
+
+## Nach dem Setup
+```bash
+source catalog/.venv/bin/activate
+python catalog/scripts/board.py next
+# Originale nach ~/CatalogData/inbox/ legen (USB/Export, nicht Share)
+```
+
+## Nicht im Bootstrap
+- Cursor Desktop / Account  
+- Adobe Lightroom  
+- Automatischer Zugriff in die `.photoslibrary` (dafür später `osxphotos`-Export)  

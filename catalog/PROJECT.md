@@ -17,12 +17,19 @@ Aus chaotisch fotografierten Arbeiten (mit QR und dezentem Entstehungsjahr) werd
 - Milestone **M1** aktiv: Ingest + QR
 - Nächstes Ticket: `python3 catalog/scripts/board.py next` → T004
 
-## Schnellstart Board
+## Schnellstart Mac Mini
 ```bash
 cd /pfad/zu/art
+./catalog/scripts/bootstrap_mac.sh --with-model   # Python, ffmpeg, QR, OCR, MLX+Qwen, Ordner
+source catalog/.venv/bin/activate
+python catalog/scripts/board.py next
+```
+Stack-Liste: `docs/mac-setup.md`
+
+## Nur Board
+```bash
 python3 -m pip install -r catalog/requirements.txt
 python3 catalog/scripts/board.py milestones
-python3 catalog/scripts/board.py list
 python3 catalog/scripts/board.py next
 python3 catalog/scripts/board.py report
 ```
@@ -34,6 +41,8 @@ python3 catalog/scripts/board.py report
 | `board/tickets/T*.md` | Tickets inkl. Todos |
 | `docs/` | Plan, Specs, Reports |
 | `scripts/board.py` | Lokales Ticket-CLI |
+| `scripts/bootstrap_mac.sh` | Mac-Install (Brew/venv/MLX) |
+| `requirements-mac.txt` | Volle Pipeline-Deps |
 | `config/pipeline.yaml` | Pipeline-Defaults |
 | `fixtures/` | Beispiel-Sidecars |
 

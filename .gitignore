@@ -11,3 +11,5 @@ __pycache__/
 *.py[cod]
 .catalog-data/
 CatalogData/
+catalog/.venv/
+.venv/

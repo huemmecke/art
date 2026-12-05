@@ -9,6 +9,15 @@ Persönliche Pipeline für Fotos und Timelapses auf dem Mac Mini.
 - **Board:** [docs/board.md](docs/board.md)
 - **Kickoff-Report:** [docs/reports/2026-12-05-kickoff.md](docs/reports/2026-12-05-kickoff.md)
 
+## Mac Mini (empfohlen)
+```bash
+./catalog/scripts/bootstrap_mac.sh --with-model
+source catalog/.venv/bin/activate
+python catalog/scripts/board.py next
+```
+Details: [docs/mac-setup.md](docs/mac-setup.md)
+
+## Nur Board (ohne Vision)
 ```bash
 python3 -m pip install -r catalog/requirements.txt
 python3 catalog/scripts/board.py report
