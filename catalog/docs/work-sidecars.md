@@ -47,11 +47,15 @@ python catalog/scripts/build_work_sidecars.py --no-visual # nur Dateiname
 
 Jahr/Technik bleiben in der Katalogdatei nachpflegbar.
 
-## Vision danach
+## Vision + IDs danach
 
 ```bash
 python catalog/scripts/vision_enrich.py
 # → description/keywords in catalog.json (lokal Qwen2.5-VL)
+
+python catalog/scripts/assign_work_ids.py
+# → MH-{JAHR}-{UID}; Still-EXIF / Video-QuickTime → creation_year + capture.*
 ```
 
-Siehe `docs/vision.md`.
+Videos (MOV) werden als eigene Werke (`TL`) geführt; Datum/GPS siehe `docs/video-meta.md`.  
+Vision: `docs/vision.md`.

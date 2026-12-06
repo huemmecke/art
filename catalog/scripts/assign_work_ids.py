@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Stabile Werk-IDs: MH-{JAHR}-{UID} aus EXIF-Datum + Datei-Hash.
+"""Stabile Werk-IDs: MH-{JAHR}-{UID} aus Capture-Datum + Datei-Hash.
 
 Titel/Beschreibung/Keywords bleiben in catalog.json — nicht im Dateinamen.
 UID ist inhaltsstabil (Hash der Primary-Datei) und innerhalb des Künstler-Präfix einzigartig.
+
+Capture-Quellen:
+  - Still: EXIF DateTimeOriginal (+ optional GPS)
+  - Video/MOV: QuickTime creationdate + location.ISO6709 via ffprobe
 """
 
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import hashlib
 import json
 import re
@@ -16,6 +19,7 @@ import sys
 import uuid
 from pathlib import Path
 
+from media_meta import VIDEO_EXTS, best_capture, format_capture_datetime
 from paths import data_root, load_pipeline_config
 
 # Finale WV-IDs mit Werkgruppe/Slug nicht anfassen
@@ -29,6 +33,8 @@ CAMERA_OR_TEMP_RE = re.compile(r"^(IMG|DSC|MH-TEMP|MH-XXXX)", re.I)
 # Crockford Base32 ohne I,L,O,U
 _B32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
+TRUSTED_DATE_SOURCES = {"exif", "quicktime"}
+
 
 def die(msg: str, code: int = 1) -> None:
     print(msg, file=sys.stderr)
@@ -36,6 +42,8 @@ def die(msg: str, code: int = 1) -> None:
 
 
 def now_iso() -> str:
+    import datetime as dt
+
     return dt.datetime.now().astimezone().replace(microsecond=0).isoformat()
 
 
@@ -59,86 +67,7 @@ def file_uid(path: Path, length: int = 8) -> str:
     return to_b32(h.digest(), length)
 
 
-def read_exif_datetime(path: Path) -> dt.datetime | None:
-    """DateTimeOriginal / DateTime aus EXIF."""
-    try:
-        from PIL import Image
-        from PIL.ExifTags import TAGS
-
-        try:
-            import pillow_heif
-
-            pillow_heif.register_heif_opener()
-        except ImportError:
-            pass
-        with Image.open(path) as im:
-            exif = im.getexif()
-            if not exif:
-                return None
-            # 36867 DateTimeOriginal, 306 DateTime
-            for tag_id in (36867, 306, 36868):
-                raw = exif.get(tag_id)
-                if not raw:
-                    # nested IFD
-                    continue
-                text = str(raw).strip()
-                for fmt in ("%Y:%m:%d %H:%M:%S", "%Y-%m-%d %H:%M:%S", "%Y:%m:%d"):
-                    try:
-                        return dt.datetime.strptime(text[:19], fmt)
-                    except ValueError:
-                        continue
-            # named tags fallback
-            tagged = {TAGS.get(k, k): v for k, v in exif.items()}
-            for key in ("DateTimeOriginal", "DateTime", "DateTimeDigitized"):
-                raw = tagged.get(key)
-                if not raw:
-                    continue
-                text = str(raw).strip()
-                try:
-                    return dt.datetime.strptime(text[:19], "%Y:%m:%d %H:%M:%S")
-                except ValueError:
-                    continue
-    except Exception:
-        pass
-    # piexif fallback
-    try:
-        import piexif
-
-        exif_dict = piexif.load(str(path))
-        for ifd in ("Exif", "0th"):
-            block = exif_dict.get(ifd) or {}
-            for key in (piexif.ExifIFD.DateTimeOriginal, piexif.ImageIFD.DateTime):
-                raw = block.get(key)
-                if not raw:
-                    continue
-                text = raw.decode("utf-8", errors="ignore") if isinstance(raw, bytes) else str(raw)
-                try:
-                    return dt.datetime.strptime(text[:19], "%Y:%m:%d %H:%M:%S")
-                except ValueError:
-                    continue
-    except Exception:
-        pass
-    return None
-
-
-def best_capture_dt(paths: list[Path]) -> tuple[dt.datetime | None, str]:
-    """Frühestes EXIF-Datum; sonst mtime der Primary."""
-    found: list[dt.datetime] = []
-    for p in paths:
-        if not p.is_file():
-            continue
-        d = read_exif_datetime(p)
-        if d:
-            found.append(d)
-    if found:
-        return min(found), "exif"
-    for p in paths:
-        if p.is_file():
-            return dt.datetime.fromtimestamp(p.stat().st_mtime), "mtime"
-    return None, "none"
-
-
-def year_token(when: dt.datetime | None, year_min: int, year_max: int) -> str:
+def year_token(when, year_min: int, year_max: int) -> str:
     if when is None:
         return "XXXX"
     y = when.year
@@ -162,17 +91,22 @@ def member_paths(work: dict, root: Path) -> list[Path]:
 
 
 def primary_path(work: dict, root: Path) -> Path | None:
-    stills = (work.get("members") or {}).get("stills") or []
-    if not stills:
-        return None
-    stills = sorted(stills, key=lambda s: int(s.get("variant_index") or 0))
-    rel = stills[0].get("path")
-    if not rel:
-        return None
-    p = Path(rel)
-    if not p.is_absolute():
-        p = root / p
-    return p if p.is_file() else None
+    """Primary = erstes Still; sonst erstes Video (Timelapse-only Werke)."""
+    members = work.get("members") or {}
+    for role in ("stills", "videos", "framed"):
+        items = members.get(role) or []
+        if not items:
+            continue
+        items = sorted(items, key=lambda s: int(s.get("variant_index") or 0))
+        rel = items[0].get("path")
+        if not rel:
+            continue
+        p = Path(rel)
+        if not p.is_absolute():
+            p = root / p
+        if p.is_file():
+            return p
+    return None
 
 
 def rewrite_member_paths(work: dict, old_id: str, new_id: str) -> None:
@@ -231,9 +165,53 @@ def needs_reassign(work_id: str, *, force: bool) -> bool:
     return True
 
 
+def apply_capture_fields(
+    work: dict,
+    capture: dict,
+    *,
+    year: str,
+    date_src: str,
+    prefix: str,
+    uid: str,
+    overwrite_date: bool = True,
+) -> None:
+    when = capture.get("datetime")
+    cy = work.setdefault(
+        "creation_year",
+        {"value": None, "source": None, "confidence": None, "needs_review": True},
+    )
+    trusted = date_src in TRUSTED_DATE_SOURCES
+    prev_src = cy.get("source")
+    prev_trusted = prev_src in TRUSTED_DATE_SOURCES
+    # Bei Meta-Refresh: mtime/container nicht über bestehende EXIF/QuickTime schreiben
+    may_write_date = overwrite_date or trusted or not prev_trusted or cy.get("value") is None
+    if when and year != "XXXX" and may_write_date:
+        cy["value"] = int(year)
+        cy["source"] = date_src
+        cy["confidence"] = 0.9 if trusted else 0.5
+        cy["needs_review"] = not trusted
+    elif cy.get("value") is None:
+        cy["needs_review"] = True
+
+    cap = work.setdefault("capture", {})
+    if when and may_write_date:
+        cap["datetime"] = format_capture_datetime(when)
+        cap["source"] = date_src
+    loc = capture.get("location")
+    if loc:
+        cap["location"] = loc
+    device = capture.get("device") or {}
+    if device:
+        cap["device"] = device
+    cap["id_scheme"] = "artist_year_uid"
+    cap["artist_prefix"] = prefix
+    m = AUTO_ID_RE.match(work["work_id"])
+    cap["content_uid"] = m.group("uid") if m else uid
+
+
 def main() -> None:
     p = argparse.ArgumentParser(
-        description="MH-{JAHR}-{UID} aus EXIF + Hash; Meta bleibt in catalog.json"
+        description="MH-{JAHR}-{UID} aus EXIF/QuickTime + Hash; Meta bleibt in catalog.json"
     )
     p.add_argument("--config", type=Path, default=None)
     p.add_argument("--catalog", type=Path, default=None)
@@ -272,7 +250,40 @@ def main() -> None:
         if not old_id:
             continue
         if not needs_reassign(old_id, force=args.force):
-            skipped += 1
+            # Capture-Meta (Datum/GPS) trotzdem nachziehen, ohne Rename
+            primary = primary_path(work, root)
+            if primary is not None:
+                paths = member_paths(work, root)
+                capture = best_capture(paths or [primary])
+                when = capture.get("datetime")
+                date_src = capture.get("source") or "none"
+                year = year_token(when, year_min, year_max)
+                uid = AUTO_ID_RE.match(old_id).group("uid") if AUTO_ID_RE.match(old_id) else file_uid(primary, uid_len)
+                apply_capture_fields(
+                    work,
+                    capture,
+                    year=year,
+                    date_src=date_src,
+                    prefix=prefix,
+                    uid=uid,
+                    overwrite_date=False,
+                )
+                loc = capture.get("location") or {}
+                if when or loc:
+                    print(
+                        f"  · meta {old_id}: {date_src}"
+                        f"{', ' + format_capture_datetime(when) if when else ''}"
+                        + (
+                            f", GPS {loc.get('lat')},{loc.get('lon')}"
+                            if loc.get("lat") is not None
+                            else ""
+                        )
+                    )
+                    changed += 1
+                else:
+                    skipped += 1
+            else:
+                skipped += 1
             continue
 
         primary = primary_path(work, root)
@@ -282,7 +293,9 @@ def main() -> None:
             continue
 
         paths = member_paths(work, root)
-        when, date_src = best_capture_dt(paths or [primary])
+        capture = best_capture(paths or [primary])
+        when = capture.get("datetime")
+        date_src = capture.get("source") or "none"
         year = year_token(when, year_min, year_max)
         uid = file_uid(primary, uid_len)
         new_id = f"{prefix}-{year}-{uid}"
@@ -295,14 +308,18 @@ def main() -> None:
             uid = to_b32(hashlib.blake2b(f"{base_uid}-{n}".encode(), digest_size=8).digest(), uid_len)
             new_id = f"{prefix}-{year}-{uid}"
 
-        if new_id == old_id:
-            # Datum/Meta trotzdem nachziehen
-            pass
-        else:
+        if new_id != old_id:
+            kind = "video" if primary.suffix.lower() in VIDEO_EXTS else "still"
+            loc = capture.get("location") or {}
+            gps_bit = (
+                f", GPS {loc.get('lat')},{loc.get('lon')}"
+                if loc.get("lat") is not None
+                else ""
+            )
             print(
-                f"  · {old_id} → {new_id}  "
+                f"  · {old_id} → {new_id}  [{kind}] "
                 f"(Jahr={year} via {date_src}"
-                f"{', ' + when.date().isoformat() if when else ''})"
+                f"{', ' + when.date().isoformat() if when else ''}{gps_bit})"
             )
             try:
                 for line in rename_ready_tree(ready_root, old_id, new_id, dry_run=args.dry_run):
@@ -318,39 +335,19 @@ def main() -> None:
             if prev.is_file() and not args.dry_run:
                 prev.rename(prev.with_name(f"{new_id}.jpg"))
 
-        # Meta in catalog (Sidecar-Felder) — nicht im Dateinamen
-        cy = work.setdefault(
-            "creation_year",
-            {"value": None, "source": None, "confidence": None, "needs_review": True},
-        )
-        if when and year != "XXXX":
-            cy["value"] = int(year)
-            cy["source"] = date_src
-            cy["confidence"] = 0.9 if date_src == "exif" else 0.5
-            cy["needs_review"] = date_src != "exif"
-        elif cy.get("value") is None:
-            cy["needs_review"] = True
-
-        cap = work.setdefault("capture", {})
-        if when:
-            cap["datetime"] = when.replace(microsecond=0).isoformat()
-            cap["source"] = date_src
-        cap["id_scheme"] = "artist_year_uid"
-        cap["artist_prefix"] = prefix
-        cap["content_uid"] = AUTO_ID_RE.match(work["work_id"]).group("uid") if AUTO_ID_RE.match(work["work_id"]) else uid
+        apply_capture_fields(work, capture, year=year, date_src=date_src, prefix=prefix, uid=uid)
 
         cat = work.setdefault("catalog", {})
-        # Titel aus Vision behalten; nicht durch ID ersetzen
         if not cat.get("title") or cat.get("title") == old_id or CAMERA_OR_TEMP_RE.match(str(cat.get("title"))):
-            # Anzeige-Titel optional aus legacy / leer lassen für Review
             cat.setdefault("title", "")
         cat.setdefault("language", "de")
 
         enr = work.setdefault("enrichment", {})
         enr["id_scheme"] = "MH-{year}-{uid}"
-        enr["id_needs_review"] = year == "XXXX" or date_src != "exif"
+        enr["id_needs_review"] = year == "XXXX" or date_src not in TRUSTED_DATE_SOURCES
+        enr["year_needs_review"] = year == "XXXX" or date_src not in TRUSTED_DATE_SOURCES
         note = (enr.get("notes") or "").strip()
-        tag = "Auto-ID (Jahr+UID); Titel/Keywords nur in catalog.json"
+        tag = "Auto-ID (Jahr+UID); Titel/Keywords/Ort nur in catalog.json"
         if tag not in note:
             enr["notes"] = f"{note}; {tag}".strip("; ").strip()
 

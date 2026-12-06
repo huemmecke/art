@@ -13,7 +13,7 @@ Zielmaschine: **Apple Silicon Mac Mini, 32 GB**. Alles lokal, kein Notion, kei
 | Profile | ImageMagick / libvips | ICC, sRGB-Export |
 | QR | pyzbar + zbar | Asset-ID |
 | OCR-Jahr | EasyOCR *(Fallback)* oder Apple Vision | Entstehungsjahr |
-| Video | ffmpeg | Proxy, Poster, Keyframes |
+| Video | ffmpeg / ffprobe | Capture-Meta (Datum/GPS), Proxy, Poster, Keyframes |
 | Vision | MLX + mlx-vlm + Qwen2.5-VL-7B | Beschreibung/Keywords |
 | Board | PyYAML + `board.py` | Tickets lokal |
 | Optional | osxphotos | Export aus Fotos.app |

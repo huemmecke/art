@@ -85,11 +85,37 @@ Darin: alle Werke, ihre Medien (Still / Framed / Video), nachpflegbare Felder.
 }
 ```
 
-## Vision- & Datumsfelder
+## Vision- & Capture-Felder
 
 `vision_enrich.py` füllt `catalog.title` / `description` / `keywords` und optional `technique` (`source: vision`).  
-`assign_work_ids.py` setzt `creation_year` + `capture.datetime` aus EXIF und vergibt `MH-{JAHR}-{UID}`.  
-Manuelle Werte bleiben erhalten; Meta nie in den Dateinamen schreiben.
+`assign_work_ids.py` setzt `creation_year` + `capture.*` und vergibt `MH-{JAHR}-{UID}`:
+
+| Medium | Datum | Ort |
+|---|---|---|
+| Still | EXIF `DateTimeOriginal` | optional EXIF-GPS |
+| Video (MOV/MP4) | QuickTime `creationdate` via ffprobe | `location.ISO6709` → `capture.location` |
+
+Beispiel Video-Capture:
+
+```json
+"capture": {
+  "datetime": "2022-03-15T19:21:38+01:00",
+  "source": "quicktime",
+  "location": {
+    "lat": 51.5868,
+    "lon": 8.1867,
+    "alt": 0.0,
+    "accuracy_m": 4.75,
+    "source": "quicktime"
+  },
+  "device": { "make": "Apple", "model": "iPhone 11 Pro" },
+  "id_scheme": "artist_year_uid",
+  "artist_prefix": "MH",
+  "content_uid": "…"
+}
+```
+
+Details: `docs/video-meta.md`. Manuelle Werte bleiben erhalten; Meta nie in den Dateinamen schreiben.
 
 ## Nachpflegen
 

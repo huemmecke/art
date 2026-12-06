@@ -49,6 +49,9 @@ milestones:
   - Video-Ingest + Proxy/Poster
   - Keyframes laufen durch Foto-Pipeline
   - Video-Sidecar verknüpft Keyframes und Ableitungen
+  notes: >
+    Teilfortschritt 2026-12-06 — QuickTime Datum/GPS → catalog.json (T016 done).
+    Offen: Proxy/Poster/Keyframes und Auto-Link (T009).
 - id: M6
   title: Mac-Batch und Betrieb
   status: planned

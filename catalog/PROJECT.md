@@ -16,8 +16,10 @@ Aus chaotisch fotografierten Arbeiten (mit QR und dezentem Entstehungsjahr) werd
 - Milestone **M0** erledigt (Board/Specs/CLI)
 - Milestone **M1**: Ingest (**T004**) + IDs ohne QR (**T012**) + visuelle Gruppen/Rename
 - Lokale Vision (**T008**): `vision_enrich.py` (Qwen2.5-VL / MLX) → description/keywords
+- Auto-IDs `MH-{JAHR}-{UID}` (**assign_work_ids**): Still-EXIF + Video-QuickTime Datum/GPS (**T016**)
 - QR (**T005**) später, sobald Codes auf den Arbeiten sind
-- Offen: Rotation/OCR-Jahr (**T006**), Ableitungen (**T007**)
+- Offen: Rotation/OCR-Jahr (**T006**), Ableitungen (**T007**), Video Proxy/Keyframes (**T009**)
+- Reports: `docs/reports/` (u. a. `2026-12-06-video-meta.md`)
 
 ## Schnellstart Mac Mini
 ```bash

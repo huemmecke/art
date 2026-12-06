@@ -4,7 +4,7 @@
 
 1. **Unique pro Künstler:** Jede `work_id` / Datei-ID ist im Namensraum des Künstlers eindeutig. Präfix = Künstlerkürzel (Martin Hümmecke: `MH`). Keine ID darf zweimal vorkommen (inkl. Varianten nur als `{id}__vN`).
 2. **Dateiname = ID, nicht Metadaten:** Titel, Beschreibung, Keywords, Technik, Entstehungsdatum gehören in `catalog.json` (bzw. Work-Sidecar) — **nicht** als Slug in den Dateinamen.
-3. **Auto-ID für Kamera-Batches:** `MH-{JAHR}-{UID}` — Jahr aus EXIF (`DateTimeOriginal`), sonst Datei-mtime; UID = stabiler Inhaltshash der Primary-Datei.
+3. **Auto-ID für Kamera-Batches:** `MH-{JAHR}-{UID}` — Jahr aus Still-EXIF (`DateTimeOriginal`) oder Video-QuickTime (`creationdate`); sonst Datei-mtime. UID = stabiler Inhaltshash der Primary-Datei (Still, sonst Video). Ort (`capture.location`) und Gerät ebenfalls nur in `catalog.json`.
 4. **Kanonische WV-IDs** (wenn Werkgruppe/Titel klar): `MH-{JAHR}-{WG}[-{VOL}]-{SLUG}[-{NR}]` — siehe `catalog/docs/naming.md`.
 5. **Ein Werk = eine ID;** mehrere Aufnahmen = `__v1`, `__v2`, … im selben Ordner `work/ready/{work_id}/`.
 

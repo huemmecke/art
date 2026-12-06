@@ -10,6 +10,8 @@ Persönliche Pipeline für Fotos und Timelapses auf dem Mac Mini.
 - **Naming / WV:** [docs/naming.md](docs/naming.md)
 - **Board:** [docs/board.md](docs/board.md)
 - **Kickoff-Report:** [docs/reports/2026-12-05-kickoff.md](docs/reports/2026-12-05-kickoff.md)
+- **Video-Meta (MOV Datum/GPS):** [docs/video-meta.md](docs/video-meta.md)
+- **Report 2026-12-06:** [docs/reports/2026-12-06-video-meta.md](docs/reports/2026-12-06-video-meta.md)
 
 ## Mac Mini (empfohlen)
 ```bash

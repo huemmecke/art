@@ -16,8 +16,14 @@ inbox/
 
 Videos (Timelapse):
 ```text
-video inbox → normalize/proxy/poster → keyframes → gleicher Foto-Pfad → video sidecar
+video inbox
+  → ingest (.mov/.mp4)
+  → QuickTime-Meta (creationdate, ISO6709 GPS) → catalog.json capture.*
+  → normalize/proxy/poster (M5)
+  → keyframes → gleicher Foto-Pfad → video sidecar
 ```
+
+Capture-Lesen: `scripts/media_meta.py` + `assign_work_ids.py` (siehe `docs/video-meta.md`).
 
 ## Verantwortlichkeiten
 | Schicht | Tool | Tokenkosten |
