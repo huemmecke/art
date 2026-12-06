@@ -18,9 +18,25 @@ Zielmaschine: **Apple Silicon Mac Mini, 32 GB**. Alles lokal, kein Notion, kei
 | Board | PyYAML + `board.py` | Tickets lokal |
 | Optional | osxphotos | Export aus Fotos.app |
 
-## Ein-Befehl-Install
+## Ein-Befehl-Install (Werkarchiv-Pfad)
 
-Im Repo-Root (art):
+Auf dem Mac Mini:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/huemmecke/art/cursor/catalog-pipeline-board-de5c/catalog/scripts/install_werkarchiv_mac.sh | bash
+```
+
+Oder lokal aus dem Repo:
+
+```bash
+chmod +x catalog/scripts/install_werkarchiv_mac.sh
+./catalog/scripts/install_werkarchiv_mac.sh \
+  "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
+```
+
+Das legt Code nach `…/werkarchiv`, Daten nach `~/CatalogData/werkarchiv`, Modelle nach `~/CatalogModels` (nicht in iCloud).
+
+Nur Bootstrap im bereits geklonten Repo:
 
 ```bash
 chmod +x catalog/scripts/bootstrap_mac.sh
