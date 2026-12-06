@@ -17,14 +17,15 @@ python catalog/scripts/board.py next
 ```
 Details: [docs/mac-setup.md](docs/mac-setup.md)
 
-## Ingest (T004)
+## Ingest + IDs ohne QR
 ```bash
 source catalog/config/local-paths.env   # auf dem Mac
 source catalog/.venv/bin/activate
 # Medien nach $CATALOG_DATA_ROOT/inbox/
 python catalog/scripts/ingest.py
+python catalog/scripts/assign_ids.py    # ID aus Dateiname → work/ready/
 ```
-Details: [docs/ingest.md](docs/ingest.md)
+Details: [docs/ingest.md](docs/ingest.md), [docs/assign-ids.md](docs/assign-ids.md)
 
 ## Nur Board (ohne Vision)
 ```bash

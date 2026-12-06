@@ -9,8 +9,10 @@ ingest:
   collide: rename  # rename | skip | error
 
 qr:
-  required: true
+  # Erstmal optional: Testfotos ohne QR → assign_ids.py --from-filename
+  required: false
   quarantine_on_fail: true
+  fallback: filename
 
 ocr_year:
   enabled: true
