@@ -36,7 +36,12 @@ def now_iso() -> str:
     return dt.datetime.now().astimezone().replace(microsecond=0).isoformat()
 
 
+DEFAULT_VLM_REPO = "mlx-community/Qwen2.5-VL-3B-Instruct-4bit"
+ALT_VLM_7B = "mlx-community/Qwen2.5-VL-7B-Instruct-4bit"
+
+
 def resolve_model_dir(cfg: dict) -> Path:
+    """Wählt lokales MLX-Modell. Default/Preferenz: 3B (32 GB-Mini)."""
     vision = cfg.get("vision") or {}
     root = Path(
         os.path.expanduser(
@@ -45,15 +50,34 @@ def resolve_model_dir(cfg: dict) -> Path:
             or "~/CatalogModels"
         )
     ).resolve()
-    repo = (
-        os.environ.get("CATALOG_VLM_REPO")
-        or vision.get("repo")
-        or "mlx-community/Qwen2.5-VL-3B-Instruct-4bit"
-    )
-    local = root / repo.replace("/", "__")
-    if local.is_dir():
-        return local
-    # Fallback: HF-Cache-ID oder Repo-String für mlx_vlm.load
+    env_repo = os.environ.get("CATALOG_VLM_REPO", "").strip()
+    cfg_repo = (vision.get("repo") or "").strip()
+    repo = env_repo or cfg_repo or DEFAULT_VLM_REPO
+
+    def local_for(r: str) -> Path:
+        return root / r.replace("/", "__")
+
+    # Explizit gesetzt → respektieren
+    if env_repo:
+        p = local_for(env_repo)
+        return p if p.is_dir() else Path(env_repo)
+
+    # Alte pipeline.yaml mit 7B: wenn 3B lokal da ist, lieber 3B (OOM-Schutz)
+    three = local_for(DEFAULT_VLM_REPO)
+    seven = local_for(ALT_VLM_7B)
+    if "7B" in repo and three.is_dir():
+        print(f"  !! Config will 7B, nutze vorhandenes 3B: {three.name}")
+        return three
+    if three.is_dir() and (repo.endswith("3B-Instruct-4bit") or not local_for(repo).is_dir()):
+        return three
+    chosen = local_for(repo)
+    if chosen.is_dir():
+        return chosen
+    if three.is_dir():
+        return three
+    if seven.is_dir():
+        print(f"  !! nur 7B gefunden — speicherintensiv: {seven.name}")
+        return seven
     return Path(repo)
 
 
@@ -315,10 +339,18 @@ class VisionEngine:
         if out is None:
             raise RuntimeError(f"mlx_vlm.generate API mismatch: {last_err}")
         if hasattr(out, "text"):
-            return str(out.text)
-        if isinstance(out, tuple) and out:
-            return str(out[0])
-        return str(out)
+            text = str(out.text)
+        elif isinstance(out, tuple) and out:
+            text = str(out[0])
+        else:
+            text = str(out)
+        try:
+            import mlx.core as mx
+
+            mx.clear_cache()
+        except Exception:
+            pass
+        return text
 
 
 def mock_describe(work: dict) -> dict:

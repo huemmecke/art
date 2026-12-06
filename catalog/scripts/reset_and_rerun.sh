@@ -59,7 +59,9 @@ fi
 echo "==> build_work_sidecars.py"
 python catalog/scripts/build_work_sidecars.py
 
-echo "==> vision_enrich.py (lokales Qwen2.5-VL)"
+echo "==> vision_enrich.py (lokales Qwen2.5-VL, Default 3B)"
+# 7B OOM auf vielen 32‑GB-Minis — 3B erzwingen, außer explizit gesetzt
+export CATALOG_VLM_REPO="${CATALOG_VLM_REPO:-mlx-community/Qwen2.5-VL-3B-Instruct-4bit}"
 python catalog/scripts/vision_enrich.py || {
   echo "  !! Vision fehlgeschlagen/übersprungen — catalog.json ohne Beschreibungen"
 }
