@@ -15,11 +15,16 @@ from pathlib import Path
 from paths import data_root, load_pipeline_config
 
 PROMPT_DE = """Du katalogisierst ein Kunstwerk für ein Atelier-Archiv.
-Antworte NUR mit einem JSON-Objekt (kein Markdown), Felder:
-- "description": 1–2 Sätze auf Deutsch, sachlich (Motiv, Material, Stil)
-- "keywords": 3–8 kurze deutsche Stichworte
-- "technique": kurze Technik falls erkennbar, sonst null
+WICHTIG: ausschliesslich Deutsch — kein Chinesisch, kein Englisch in den Feldern.
+Antworte NUR mit einem JSON-Objekt (kein Markdown), exakt so:
+{"description":"1-2 deutsche Saetze zu Motiv Material Stil","keywords":["stichwort1","stichwort2","stichwort3"],"technique":"Technik oder null"}
 Keine Spekulation über Künstlername oder Preis."""
+
+PROMPT_RETRY = """Beschreibe das Kunstwerk kurz auf Deutsch (genau 2 Saetze).
+Dann eine Zeile: Stichworte: a, b, c, d, e
+Nur Deutsch. Kein Chinesisch. Kein JSON."""
+
+CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+")
 
 
 def die(msg: str, code: int = 1) -> None:
@@ -94,6 +99,11 @@ def write_preview(src: Path, dest: Path, max_side: int) -> Path:
             raise RuntimeError(f"Preview fehlgeschlagen für {src.name}: {exc2}") from exc2
 
 
+def scrub_cjk(text: str) -> str:
+    text = CJK_RE.sub(" ", text or "")
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def extract_json(text: str) -> dict:
     text = (text or "").strip()
     if not text:
@@ -106,10 +116,17 @@ def extract_json(text: str) -> dict:
         end = text.rfind("}")
         if start >= 0 and end > start:
             text = text[start : end + 1]
+    # häufig: trailing commas / single quotes
     try:
         data = json.loads(text)
     except json.JSONDecodeError:
-        return {}
+        fixed = text.replace("'", '"')
+        fixed = re.sub(r",\s*}", "}", fixed)
+        fixed = re.sub(r",\s*]", "]", fixed)
+        try:
+            data = json.loads(fixed)
+        except json.JSONDecodeError:
+            return {}
     return data if isinstance(data, dict) else {}
 
 
@@ -117,7 +134,7 @@ def normalize_result(raw: dict) -> dict:
     desc = raw.get("description") or raw.get("beschreibung") or ""
     if isinstance(desc, list):
         desc = " ".join(str(x) for x in desc)
-    desc = str(desc).strip()
+    desc = scrub_cjk(str(desc).strip())
     kws = raw.get("keywords") or raw.get("stichworte") or []
     if isinstance(kws, str):
         kws = [k.strip() for k in re.split(r"[,;|/]", kws) if k.strip()]
@@ -125,10 +142,12 @@ def normalize_result(raw: dict) -> dict:
         kws = [str(k).strip() for k in kws if str(k).strip()]
     else:
         kws = []
-    # dedupe, max 12
     seen = set()
     clean = []
     for k in kws:
+        k = scrub_cjk(k)
+        if not k:
+            continue
         key = k.lower()
         if key in seen:
             continue
@@ -138,10 +157,36 @@ def normalize_result(raw: dict) -> dict:
             break
     tech = raw.get("technique") or raw.get("technik")
     if tech is not None:
-        tech = str(tech).strip() or None
+        tech = scrub_cjk(str(tech).strip()) or None
         if tech and tech.lower() in {"null", "none", "unbekannt", "-"}:
             tech = None
     return {"description": desc, "keywords": clean, "technique": tech}
+
+
+def parse_plain_text(text: str) -> dict:
+    """Fallback wenn kein JSON kommt."""
+    raw = scrub_cjk(text)
+    raw = re.sub(r"```.*?```", " ", raw, flags=re.S).strip()
+    if not raw or len(raw) < 12:
+        return {"description": "", "keywords": [], "technique": None}
+    kws: list[str] = []
+    m = re.search(r"(?i)stichworte?\s*:\s*(.+)$", raw, re.M)
+    if m:
+        kws = [scrub_cjk(x) for x in re.split(r"[,;/]", m.group(1)) if scrub_cjk(x)]
+        raw = raw[: m.start()].strip()
+    # erste 1–2 Sätze
+    parts = re.split(r"(?<=[.!?])\s+", raw)
+    desc = " ".join(parts[:2]).strip()
+    if len(desc) < 12:
+        desc = raw[:400].strip()
+    return {"description": desc, "keywords": kws[:8], "technique": None}
+
+
+def parse_model_output(text: str) -> dict:
+    data = normalize_result(extract_json(text))
+    if data.get("description"):
+        return data
+    return parse_plain_text(text)
 
 
 def primary_still_path(work: dict, root: Path) -> Path | None:
@@ -198,14 +243,34 @@ class VisionEngine:
             self.config = getattr(self.model, "config", None)
 
     def describe(self, image_path: Path) -> dict:
-        from mlx_vlm import generate
         from mlx_vlm.prompt_utils import apply_chat_template
 
         formatted = apply_chat_template(
             self.processor, self.config, PROMPT_DE, num_images=1
         )
         text = self._generate(formatted, image_path)
-        return normalize_result(extract_json(text))
+        result = parse_model_output(text)
+        if result.get("description"):
+            return result
+        # zweiter Versuch: schlichter deutscher Prompt
+        formatted2 = apply_chat_template(
+            self.processor, self.config, PROMPT_RETRY, num_images=1
+        )
+        text2 = self._generate(formatted2, image_path)
+        result2 = parse_model_output(text2)
+        if not result2.get("description") and text2.strip():
+            # letzte Chance: Rohtext (gesäubert) als description
+            fallback = scrub_cjk(text2.strip())[:500]
+            if len(fallback) >= 12:
+                result2 = {
+                    "description": fallback,
+                    "keywords": result2.get("keywords") or [],
+                    "technique": None,
+                }
+        if not result2.get("description"):
+            snippet = (text or text2 or "")[:160].replace("\n", " ")
+            raise RuntimeError(f"leere description vom Modell (roh: {snippet!r})")
+        return result2
 
     def _generate(self, formatted: str, image_path: Path) -> str:
         from mlx_vlm import generate
@@ -413,7 +478,7 @@ def main() -> None:
                 assert engine is not None
                 result = engine.describe(preview)
             if not result.get("description"):
-                raise RuntimeError("leere description vom Modell")
+                raise RuntimeError("leere description nach Parse/Retry")
             print(
                 f"  · {wid}: {result['description'][:80]}"
                 f"{'…' if len(result['description']) > 80 else ''}"
