@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ein Katalog (catalog.json): Werke + Medien gruppieren, Dateien auf unique IDs umbenennen."""
+"""Ein catalog.json: visuelle Werk-Gruppen (Ausschnitte) + unique Dateinamen."""
 
 from __future__ import annotations
 
@@ -7,16 +7,19 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import sys
 import uuid
 from collections import defaultdict
 from pathlib import Path
 
 from paths import CATALOG_ROOT, data_root, load_pipeline_config
+from visual_group import cluster_paths
 from wv import WorkRef, parse_legacy_path
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".tif", ".tiff", ".webp"}
 VIDEO_EXTS = {".mp4", ".mov", ".m4v"}
+CAM_NUM_RE = re.compile(r"^(?:IMG|DSC|_DSC|DCIM)[_-]?(\d+)", re.I)
 
 
 def die(msg: str, code: int = 1) -> None:
@@ -51,16 +54,6 @@ def iter_media(roots: list[Path]) -> list[Path]:
                 continue
             files.append(p)
     return files
-
-
-def asset_id_for(ref: WorkRef, *, role: str, variant_index: int = 0) -> str:
-    if role == "framed":
-        return f"{ref.work_id}__framed"
-    if role == "video":
-        return ref.work_id if ref.work_id.startswith("MH-TL-") else f"{ref.work_id}__video"
-    if variant_index > 0:
-        return f"{ref.work_id}__v{variant_index}"
-    return ref.work_id
 
 
 def role_for(path: Path, ref: WorkRef) -> str:
@@ -103,7 +96,6 @@ def load_catalog(path: Path) -> dict:
 
 
 def preserve_enrichment(old_works: dict[str, dict], work: dict) -> dict:
-    """Behält manuell nachgepflegte Jahr/Technik/Beschreibung."""
     prev = old_works.get(work["work_id"])
     if not prev:
         return work
@@ -114,50 +106,90 @@ def preserve_enrichment(old_works: dict[str, dict], work: dict) -> dict:
             new.get("value") is None or new.get("needs_review")
         ):
             work[key] = old
-            if key == "creation_year":
-                work.setdefault("enrichment", {})["year_needs_review"] = bool(
-                    old.get("needs_review")
-                )
-            if key == "technique":
-                work.setdefault("enrichment", {})["technique_needs_review"] = bool(
-                    old.get("needs_review", old.get("value") is None)
-                )
     old_cat = prev.get("catalog") or {}
     new_cat = work.setdefault("catalog", {})
-    for field in ("description", "keywords", "technique", "title"):
-        if old_cat.get(field) in (None, "", []):
-            continue
-        if new_cat.get(field) in (None, "", []) or field == "technique":
-            if field == "technique" and new_cat.get("technique"):
-                continue
-            if field == "title" and new_cat.get("title") and not prev.get("enrichment", {}).get(
-                "title_locked"
-            ):
-                continue
-            if old_cat.get(field):
+    for field in ("description", "keywords"):
+        if old_cat.get(field) not in (None, "", []):
+            if new_cat.get(field) in (None, "", []):
                 new_cat[field] = old_cat[field]
-    notes = (prev.get("enrichment") or {}).get("notes")
-    if notes and not (work.get("enrichment") or {}).get("notes"):
-        work.setdefault("enrichment", {})["notes"] = notes
     return work
 
 
-def rename_to_unique(
-    src: Path, asset_id: str, *, dry_run: bool
-) -> tuple[Path, bool]:
-    """Rename media file to {asset_id}{ext}. Returns (final_path, renamed?)."""
-    dest = src.with_name(f"{asset_id}{src.suffix.lower()}")
-    if src.resolve() == dest.resolve():
-        return src, False
-    if dest.exists():
-        die(f"Zielname bereits vergeben: {dest} (von {src.name})")
+def cam_sort_key(path: Path) -> tuple:
+    ref = parse_legacy_path(path.name)
+    m = CAM_NUM_RE.match(ref.work_id) or CAM_NUM_RE.match(path.stem)
+    num = int(m.group(1)) if m else 10**9
+    return (num, ref.variant_index, path.name)
+
+
+def choose_work_id(paths: list[Path]) -> str:
+    """Kleinste Kamera-Nummer in der Gruppe, sonst erster Stem."""
+    best = None
+    best_num = 10**9
+    for p in paths:
+        ref = parse_legacy_path(p.name)
+        m = CAM_NUM_RE.match(ref.work_id) or CAM_NUM_RE.match(p.stem)
+        if m:
+            n = int(m.group(1))
+            if n < best_num:
+                best_num = n
+                # normalisierte ID ohne Variante
+                best = re.sub(r"__v\d+$", "", ref.work_id, flags=re.I)
+                if not CAM_NUM_RE.match(best):
+                    best = f"IMG_{n:04d}" if n < 10000 else f"IMG_{n}"
+        elif best is None:
+            best = ref.work_id
+    return best or f"WORK-{uuid.uuid4().hex[:8]}"
+
+
+def rename_plan(
+    items: list[tuple[Path, str, int]],
+    dest_dir: Path,
+) -> list[tuple[Path, Path, str, int]]:
+    """
+    items: (src, asset_id, variant_index)
+    Zwei-Phasen-sichere Zielpfade in dest_dir.
+    """
+    planned: list[tuple[Path, Path, str, int]] = []
+    for src, aid, v_idx in items:
+        dest = dest_dir / f"{aid}{src.suffix.lower()}"
+        planned.append((src, dest, aid, v_idx))
+    # Kollisionen zwischen Zielen
+    dests = [d for _, d, _, _ in planned]
+    if len(dests) != len({d.resolve() for d in dests}):
+        die(f"Ziel-Kollision in Rename-Plan: {[d.name for d in dests]}")
+    return planned
+
+
+def apply_renames(
+    planned: list[tuple[Path, Path, str, int]], *, dry_run: bool
+) -> list[tuple[Path, str, int, bool]]:
+    """Returns list of (final_path, asset_id, v_idx, renamed)."""
+    results: list[tuple[Path, str, int, bool]] = []
+    # Phase 1: alles nach tmp
+    tmp_map: list[tuple[Path, Path, Path, str, int]] = []
+    for src, dest, aid, v_idx in planned:
+        if src.resolve() == dest.resolve():
+            results.append((src, aid, v_idx, False))
+            continue
+        tmp = dest.parent / f".__tmp_{uuid.uuid4().hex[:10]}__{dest.name}"
+        tmp_map.append((src, tmp, dest, aid, v_idx))
     if dry_run:
-        return dest, True
-    # Zwei-Phasen falls nur Groß/Klein geändert würde
-    tmp = src.with_name(f".__tmp_{uuid.uuid4().hex[:8]}__{dest.name}")
-    src.rename(tmp)
-    tmp.rename(dest)
-    return dest, True
+        for src, _tmp, dest, aid, v_idx in tmp_map:
+            print(f"    rename {src.name} → {dest.name}")
+            results.append((dest, aid, v_idx, True))
+        return results
+
+    for src, tmp, dest, aid, v_idx in tmp_map:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        if dest.exists() and dest.resolve() != src.resolve():
+            die(f"Ziel existiert bereits: {dest}")
+        src.rename(tmp)
+    for src, tmp, dest, aid, v_idx in tmp_map:
+        tmp.rename(dest)
+        print(f"    rename {src.name} → {dest.name}")
+        results.append((dest, aid, v_idx, True))
+    return results
 
 
 def catalog_data_available(config: dict) -> Path | None:
@@ -193,41 +225,9 @@ def default_out(config: dict) -> Path:
     return (CATALOG_ROOT / "fixtures").resolve()
 
 
-def finalize_bucket(
-    items: list[tuple[Path, WorkRef, str]],
-) -> list[tuple[Path, WorkRef, str, int, str]]:
-    finalized: list[tuple[Path, WorkRef, str, int, str]] = []
-    used: set[int] = set()
-    auto_v = 1
-    primary_picked = False
-    items_sorted = sorted(items, key=lambda t: (t[1].variant_index, t[0].name))
-    for path, ref, role in items_sorted:
-        if role != "still":
-            finalized.append(
-                (path, ref, role, 0, asset_id_for(ref, role=role))
-            )
-            continue
-        v = ref.variant_index
-        if not primary_picked and v == 0:
-            primary_picked = True
-            v_idx = 0
-        elif v > 0 and v not in used:
-            v_idx = v
-            used.add(v_idx)
-        else:
-            while auto_v in used or auto_v == 0:
-                auto_v += 1
-            v_idx = auto_v
-            used.add(v_idx)
-            auto_v += 1
-        aid = asset_id_for(ref, role=role, variant_index=v_idx)
-        finalized.append((path, ref, role, v_idx, aid))
-    return finalized
-
-
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        description="Ein catalog.json: Werke gruppieren, unique Dateinamen, Metadaten nachpflegbar"
+        description="catalog.json: visuelle Gruppen (Ausschnitte) + unique Dateinamen"
     )
     p.add_argument("--source", action="append", type=Path)
     p.add_argument("--out", type=Path)
@@ -235,13 +235,14 @@ def build_parser() -> argparse.ArgumentParser:
         "--rename",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Dateien auf {asset_id}{ext} umbenennen (default: an)",
     )
     p.add_argument(
-        "--split",
-        action="store_true",
-        help="Zusätzlich einzelne JSON-Dateien schreiben (optional)",
+        "--visual",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Ausschnitte derselben Arbeit per ORB/Homographie clustern (default: an)",
     )
+    p.add_argument("--split", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--config", type=Path)
     return p
@@ -250,14 +251,17 @@ def build_parser() -> argparse.ArgumentParser:
 def main() -> None:
     args = build_parser().parse_args()
     config = load_pipeline_config(args.config)
+    group_cfg = config.get("grouping") or {}
+    visual_cfg = group_cfg.get("visual") or {}
     repo = CATALOG_ROOT.parent
 
     sources = [p.expanduser().resolve() for p in (args.source or default_sources(repo, config))]
     out_root = args.out.expanduser().resolve() if args.out else default_out(config)
     catalog_path = out_root / "catalog.json"
     path_root = out_root if catalog_data_available(config) else repo
+    ready_root = out_root / "work" / "ready"
 
-    media = []
+    media: list[Path] = []
     seen: set[Path] = set()
     for p in iter_media(sources):
         if p.suffix.lower() not in IMAGE_EXTS | VIDEO_EXTS:
@@ -270,21 +274,56 @@ def main() -> None:
         seen.add(rp)
         media.append(rp)
 
-    buckets: dict[str, list[tuple[Path, WorkRef, str]]] = defaultdict(list)
+    # Dateiname-Seeds (IMG_0614 + Varianten)
+    seed_groups: dict[str, list[Path]] = defaultdict(list)
+    videos: list[Path] = []
+    stills: list[Path] = []
+    framed: list[Path] = []
     for path in media:
         ref = parse_legacy_path(path.name)
-        buckets[ref.work_id].append((path, ref, role_for(path, ref)))
+        role = role_for(path, ref)
+        if role == "video":
+            videos.append(path)
+        elif role == "framed":
+            framed.append(path)
+            seed_groups[ref.work_id].append(path)
+        else:
+            stills.append(path)
+            seed_groups[ref.work_id].append(path)
 
     run_id = str(uuid.uuid4())
     started = dt.datetime.now().isoformat(timespec="seconds")
+    use_visual = args.visual and bool(visual_cfg.get("enabled", True))
     print(f"Catalog run {run_id[:8]}")
     print(f"  sources: {', '.join(str(s) for s in sources)}")
     print(f"  out:     {catalog_path}")
     print(
-        f"  media:   {len(media)} → {len(buckets)} Werke"
-        f"  rename={'on' if args.rename else 'off'}"
+        f"  media:   {len(media)} stills={len(stills)} "
+        f"visual={'on' if use_visual else 'off'} "
+        f"rename={'on' if args.rename else 'off'}"
         f"{'  DRY-RUN' if args.dry_run else ''}"
     )
+
+    if use_visual and stills:
+        clusters = cluster_paths(
+            stills,
+            cfg=visual_cfg,
+            min_score=float(visual_cfg.get("min_score", 0.58)),
+            seed_groups=dict(seed_groups),
+        )
+    else:
+        # nur Dateiname
+        clusters = []
+        for gid, members in sorted(seed_groups.items()):
+            only_stills = [m for m in members if role_for(m, parse_legacy_path(m.name)) == "still"]
+            if only_stills:
+                clusters.append(sorted(only_stills, key=cam_sort_key))
+
+    # Framed an passendes Still-Cluster hängen (gleicher work_id-Stem)
+    framed_by_stem: dict[str, list[Path]] = defaultdict(list)
+    for p in framed:
+        ref = parse_legacy_path(p.name)
+        framed_by_stem[ref.work_id].append(p)
 
     old = load_catalog(catalog_path)
     old_works = {
@@ -296,49 +335,78 @@ def main() -> None:
     works_out: list[dict] = []
     renamed_n = 0
     asset_n = 0
+    used_work_ids: set[str] = set()
 
-    for work_id, items in sorted(buckets.items()):
-        stills = [t for t in items if t[2] == "still"]
-        canonical = (stills or items)[0][1]
-        for _p, r, _role in items:
-            if r.parse_ok and not r.framed and r.work_group != "MISC":
-                canonical = r
-                break
+    for cluster in clusters:
+        work_id = choose_work_id(cluster)
+        if work_id in used_work_ids:
+            work_id = f"{work_id}-{uuid.uuid4().hex[:4]}"
+        used_work_ids.add(work_id)
 
-        finalized = finalize_bucket(items)
-        # collision check across planned names
-        planned = [aid for *_rest, aid in finalized]
-        if len(planned) != len(set(planned)):
-            die(f"Interne Asset-ID-Kollision in {work_id}: {planned}")
+        # Primary = größtes Bild (bereits in visual_group sortiert); sonst cam sort
+        # cluster[0] is largest if visual; re-affirm by filesize pixels via order
+        primary = cluster[0]
+        variants = cluster[1:]
 
-        member_lists: dict[str, list[dict]] = defaultdict(list)
-        for path, ref, role, v_idx, aid in finalized:
-            final_path = path
-            if args.rename:
-                final_path, did = rename_to_unique(path, aid, dry_run=args.dry_run)
-                if did:
-                    renamed_n += 1
-                    print(f"    rename {path.name} → {final_path.name}")
-            member_lists[role].append(
-                {
-                    "asset_id": aid,
-                    "path": path_str(final_path, path_root),
-                    "legacy_name": path.name,
-                    "role": role,
-                    "variant_index": v_idx,
-                }
-            )
+        # Framed mit gleichem Seed-Stem wie irgendein Member
+        cluster_framed: list[Path] = []
+        member_stems = {parse_legacy_path(p.name).work_id for p in cluster}
+        for stem, flist in framed_by_stem.items():
+            if stem in member_stems or stem == work_id:
+                cluster_framed.extend(flist)
+
+        dest_dir = ready_root / work_id
+        rename_items: list[tuple[Path, str, int]] = []
+        rename_items.append((primary, work_id, 0))
+        for i, vp in enumerate(variants, start=1):
+            rename_items.append((vp, f"{work_id}__v{i}", i))
+        for i, fp in enumerate(cluster_framed):
+            rename_items.append((fp, f"{work_id}__framed" if i == 0 else f"{work_id}__framed{i}", 0))
+
+        planned = rename_plan(rename_items, dest_dir if args.rename else primary.parent)
+        if not args.rename:
+            # nur IDs im Katalog, Pfade bleiben
+            finals = [(src, aid, v, False) for src, _d, aid, v in planned]
+        else:
+            if not args.dry_run:
+                dest_dir.mkdir(parents=True, exist_ok=True)
+            finals = apply_renames(planned, dry_run=args.dry_run)
+            renamed_n += sum(1 for *_, r in finals if r)
+
+        still_members = []
+        framed_members = []
+        for final_path, aid, v_idx, _ren in finals:
+            # legacy: original name before rename — from planned src
+            legacy = next(s.name for s, d, a, v in planned if a == aid)
+            entry = {
+                "asset_id": aid,
+                "path": path_str(final_path, path_root),
+                "legacy_name": legacy,
+                "role": "framed" if "__framed" in aid else "still",
+                "variant_index": v_idx,
+            }
+            if entry["role"] == "framed":
+                framed_members.append(entry)
+            else:
+                still_members.append(entry)
             asset_n += 1
 
-        enrich = empty_enrichment(canonical.year, canonical.year_source)
+        # Canonical meta from primary
+        pref = parse_legacy_path(primary.name)
+        enrich = empty_enrichment(pref.year, pref.year_source)
+        notes = "visuell gruppiert (Ausschnitte)" if use_visual and len(cluster) > 1 else (
+            pref.notes or ""
+        )
+        if len(cluster) > 1 and not use_visual:
+            notes = "Dateiname-Gruppe"
         work = {
             "work_id": work_id,
             "catalog": {
-                "title": canonical.title,
-                "work_group": canonical.work_group,
-                "series": canonical.volume,
-                "slug": canonical.slug,
-                "number": canonical.number,
+                "title": work_id,
+                "work_group": pref.work_group if pref.work_group != "MISC" else "CAM",
+                "series": pref.volume,
+                "slug": pref.slug,
+                "number": pref.number,
                 "technique": None,
                 "description": "",
                 "keywords": [],
@@ -347,30 +415,76 @@ def main() -> None:
             "creation_year": enrich["creation_year"],
             "technique": enrich["technique"],
             "members": {
-                "stills": member_lists.get("still", []),
-                "framed": member_lists.get("framed", []),
-                "videos": member_lists.get("video", []),
+                "stills": still_members,
+                "framed": framed_members,
+                "videos": [],
             },
             "enrichment": {
-                "year_needs_review": enrich["creation_year"]["needs_review"],
+                "year_needs_review": True,
                 "technique_needs_review": True,
-                "link_videos_needs_review": canonical.work_group == "TL",
-                "notes": canonical.notes or "",
+                "link_videos_needs_review": False,
+                "notes": notes,
+                "group_method": "visual+filename" if use_visual else "filename",
             },
         }
         work = preserve_enrichment(old_works, work)
         works_out.append(work)
         print(
-            f"  · {work_id}  "
-            f"stills={len(work['members']['stills'])} "
-            f"framed={len(work['members']['framed'])} "
-            f"videos={len(work['members']['videos'])}  "
-            f"year={work['creation_year'].get('value')!s}"
+            f"  · {work_id}  stills={len(still_members)} "
+            f"framed={len(framed_members)}  "
+            f"[{work['enrichment']['group_method']}]"
         )
 
         if args.split and not args.dry_run:
-            split_dir = out_root / "sidecars" / "works"
-            write_json(split_dir / f"{work_id}.json", work)
+            write_json(out_root / "sidecars" / "works" / f"{work_id}.json", work)
+
+    # Videos separat (noch nicht auto-verlinkt)
+    for vp in videos:
+        ref = parse_legacy_path(vp.name)
+        wid = ref.work_id
+        if wid in used_work_ids:
+            wid = f"{wid}-{uuid.uuid4().hex[:4]}"
+        used_work_ids.add(wid)
+        enrich = empty_enrichment(ref.year, ref.year_source)
+        works_out.append(
+            {
+                "work_id": wid,
+                "catalog": {
+                    "title": ref.title,
+                    "work_group": "TL",
+                    "series": None,
+                    "slug": ref.slug,
+                    "number": ref.number,
+                    "technique": None,
+                    "description": "",
+                    "keywords": [],
+                    "language": "de",
+                },
+                "creation_year": enrich["creation_year"],
+                "technique": enrich["technique"],
+                "members": {
+                    "stills": [],
+                    "framed": [],
+                    "videos": [
+                        {
+                            "asset_id": wid,
+                            "path": path_str(vp, path_root),
+                            "legacy_name": vp.name,
+                            "role": "video",
+                            "variant_index": 0,
+                        }
+                    ],
+                },
+                "enrichment": {
+                    "year_needs_review": True,
+                    "technique_needs_review": True,
+                    "link_videos_needs_review": True,
+                    "notes": ref.notes or "Timelapse — Werk-Link nachpflegen",
+                    "group_method": "filename",
+                },
+            }
+        )
+        asset_n += 1
 
     catalog = {
         "schema": "huemmecke.catalog/v0",
@@ -382,11 +496,13 @@ def main() -> None:
     }
 
     if args.dry_run:
-        print(f"\nDRY-RUN: keine Schreib-/Rename-Ops ({renamed_n} Renames geplant)")
+        print(f"\nDRY-RUN: {len(works_out)} Werke, {renamed_n} Renames geplant")
     else:
         write_json(catalog_path, catalog)
         print(f"\nKatalog: {catalog_path}")
         print(f"  {len(works_out)} Werke, {asset_n} Assets, {renamed_n} umbenannt")
+        if args.rename:
+            print(f"  Dateien unter: {ready_root}/{{work_id}}/")
 
 
 if __name__ == "__main__":

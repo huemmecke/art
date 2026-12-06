@@ -27,7 +27,7 @@ fi
 
 mkdir -p "$SCRIPTS"
 echo "Ziel: $SCRIPTS  (ref=$REF)"
-for f in paths.py wv.py ingest.py assign_ids.py build_work_sidecars.py qr_scan.py board.py sync_scripts_mac.sh; do
+for f in paths.py wv.py visual_group.py ingest.py assign_ids.py build_work_sidecars.py qr_scan.py board.py reset_and_rerun.sh sync_scripts_mac.sh; do
   echo "→ $f"
   curl -fsSL -H 'Cache-Control: no-cache' "$BASE/$f?$(date +%s)" -o "$SCRIPTS/$f"
 done

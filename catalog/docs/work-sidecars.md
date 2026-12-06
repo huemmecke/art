@@ -26,11 +26,23 @@ python catalog/scripts/build_work_sidecars.py --no-rename   # nur JSON
 python catalog/scripts/build_work_sidecars.py --split       # + Einzel-JSONs
 ```
 
+## Gruppierung
+
+1. **Dateiname:** `IMG_0614` + `IMG_0614 (2)` → dieselbe Gruppe  
+2. **Visuell (ORB + Homographie):** andere `IMG_*` mit gleichem Motiv/Ausschnitt → zusammengeführt  
+3. **Rename:** `work/ready/{work_id}/{work_id}.jpeg`, `{work_id}__v1.jpeg`, …
+
+```bash
+python catalog/scripts/build_work_sidecars.py            # visual an
+python catalog/scripts/build_work_sidecars.py --no-visual # nur Dateiname
+```
+
 ## Ergebnis
 
 | Vorher | Nachher |
 |---|---|
-| `IMG_0614 (2).jpeg` | `IMG_0614__v2.jpeg` |
-| viele `sidecars/*.json` | **eine** `catalog.json` |
+| `IMG_0614 (2).jpeg` | `work/ready/IMG_0614/IMG_0614__v1.jpeg` |
+| `IMG_0655.jpeg` (Ausschnitt von 0654) | `work/ready/IMG_0654/IMG_0654__v1.jpeg` |
+| viele Sidecars | **eine** `catalog.json` |
 
 Jahr/Technik bleiben in der Katalogdatei nachpflegbar.
