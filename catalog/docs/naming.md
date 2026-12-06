@@ -110,7 +110,8 @@ sidecars/{WV-ID}.xmp
 sidecars/groups/{WV-ID}.json
 ```
 
-Gruppe = **eine Werkverzeichnis-Nummer** (ein Werk); mehrere Fotos = Varianten `__v1`, `__v2`.
+Gruppe = **eine Werkverzeichnis-Nummer** (ein Werk); mehrere Fotos = Varianten `__v1`, `__v2`.  
+Mehrere **Zeichnungen auf einem Foto** ≠ eine Gruppe — siehe `docs/multi-work-photos.md` (Sheet + Crops).
 
 ## 3. Ordner
 

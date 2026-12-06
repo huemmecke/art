@@ -19,6 +19,7 @@ Aus chaotisch fotografierten Arbeiten (mit QR und dezentem Entstehungsjahr) werd
 - Auto-IDs `MH-{JAHR}-{UID}` (**assign_work_ids**): Still-EXIF + Video-QuickTime Datum/GPS (**T016**)
 - QR (**T005**) später, sobald Codes auf den Arbeiten sind
 - Offen: Rotation/OCR-Jahr (**T006**), Ableitungen (**T007**), Video Proxy/Keyframes (**T009**)
+- Mehrfach-Fotos (mehrere Werke auf einer Aufnahme): Spec **T017** / `docs/multi-work-photos.md`
 - Reports: `docs/reports/` (u. a. `2026-12-06-video-meta.md`)
 
 ## Schnellstart Mac Mini
