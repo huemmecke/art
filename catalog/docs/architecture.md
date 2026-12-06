@@ -45,10 +45,14 @@ catalog-data/                 # lokal auf dem Mac, ggf. außerhalb von git
 
 Pilotquelle im Repo: `uploads/huemmecke-art/inbox/` (nur Lesen/Test, keine Massen-Commits großer Derivate).
 
-## ID-Regel
-1. QR-Inhalt ist kanonisch
-2. Sonst Quarantäne
-3. Dateiname folgt `{asset_id}__{slug}.{ext}` erst nach erfolgreicher ID
+## ID- / Namensregel (Werkverzeichnis)
+Siehe `docs/naming.md`.
+
+1. Kanonisch: Werkverzeichnis-ID `MH-{JAHR}-{SERIE}-{NR}`
+2. QR (wenn vorhanden) = genau diese ID
+3. Ohne QR: Interim-Gruppierung (`IMG_…`), danach Rename auf WV-ID
+4. Dateinamen/Ableitungen immer von der WV-ID abgeleitet
+5. Varianten derselben Arbeit: `{WV-ID}__vN`
 
 ## Mac Mini Constraints
 - 32 GB Unified Memory → Qwen2.5-VL 7B quantisiert via MLX
