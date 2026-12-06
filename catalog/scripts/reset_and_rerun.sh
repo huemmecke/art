@@ -57,7 +57,7 @@ if ! grep -q "flatten_ready_subdirs" "$CATALOG_DIR/scripts/build_work_sidecars.p
   echo "Scripts liegen hier: $CATALOG_DIR/scripts" >&2
   echo "Bitte syncen (fester Commit), dann Reset erneut:" >&2
   echo "  cd \"$PROJECT\"" >&2
-  echo "  export CATALOG_SCRIPTS_REF=<neuer-commit-sha>" >&2
+  echo "  export CATALOG_SCRIPTS_REF=7c8f01dff1e31d2bd8f929c901b002101144bbd1" >&2
   echo "  bash catalog/scripts/sync_scripts_mac.sh" >&2
   exit 1
 fi

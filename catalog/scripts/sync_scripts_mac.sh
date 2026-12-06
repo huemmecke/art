@@ -6,7 +6,7 @@ set -euo pipefail
 
 BRANCH="${CATALOG_BRANCH:-cursor/catalog-pipeline-board-de5c}"
 # Default: fester Commit (flat ready/) — Branch-Namen cachen bei raw.githubusercontent oft alt
-REF="${CATALOG_SCRIPTS_REF:-152999046f39b0ce83fc221b1c7ebbe73b72fcc4}"
+REF="${CATALOG_SCRIPTS_REF:-7c8f01dff1e31d2bd8f929c901b002101144bbd1}"
 BASE="https://raw.githubusercontent.com/huemmecke/art/${REF}/catalog/scripts"
 
 if [[ -n "${CATALOG_SCRIPTS_DIR:-}" ]]; then
