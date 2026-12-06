@@ -15,14 +15,28 @@ import numpy as np
 
 DEFAULTS = {
     "max_side": 900,
-    "orb_features": 1600,
-    "ratio_test": 0.72,
-    "min_good_matches": 35,
-    "min_inliers": 18,
-    "min_inlier_ratio": 0.30,
-    "hist_gate": 0.40,  # nur grober Prefilter, kein Merge-Kriterium
-    "crop_min_score": 0.78,  # matchTemplate NCC
-    "crop_scales": [0.55, 0.7, 0.85, 1.0, 1.15, 1.3],
+    "orb_features": 2000,
+    "ratio_test": 0.75,
+    "min_good_matches": 28,
+    "min_inliers": 14,
+    "min_inlier_ratio": 0.25,
+    "hist_gate": 0.35,  # nur grober Prefilter, kein Merge-Kriterium
+    "crop_min_score": 0.72,  # matchTemplate NCC (nach Texture-Gate)
+    "crop_min_texture": 12.0,  # stddev Graustufen im Template
+    # Detailfotos haben oft gleiche Auflösung → Template muss stark verkleinert werden
+    "crop_scales": [
+        0.18,
+        0.24,
+        0.30,
+        0.38,
+        0.46,
+        0.55,
+        0.65,
+        0.75,
+        0.85,
+        0.95,
+        1.05,
+    ],
 }
 
 
@@ -90,12 +104,14 @@ def prepare_thumbs(paths: list[Path], cfg: dict | None = None) -> list[Thumb]:
     c = {**DEFAULTS, **(cfg or {})}
     orb = cv2.ORB_create(nfeatures=int(c["orb_features"]))
     out: list[Thumb] = []
+    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
     for p in paths:
         bgr = _load_bgr(p, int(c["max_side"]))
         if bgr is None:
             print(f"  !! Bild nicht lesbar: {p.name}")
             continue
         gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+        gray = clahe.apply(gray)
         kp, desc = orb.detectAndCompute(gray, None)
         out.append(
             Thumb(
@@ -118,26 +134,24 @@ def _hist_corr(a: np.ndarray, b: np.ndarray) -> float:
     return float(cv2.compareHist(ha, hb, cv2.HISTCMP_CORREL))
 
 
-def _crop_template_score(a: Thumb, b: Thumb, cfg: dict) -> float:
-    """Prüft, ob das kleinere Bild ein Ausschnitt des größeren ist."""
-    if a.pixels <= b.pixels:
-        small, large = a.gray, b.gray
-    else:
-        small, large = b.gray, a.gray
-
-    sh, sw = small.shape[:2]
-    lh, lw = large.shape[:2]
-    if sh < 40 or sw < 40 or lh < sh or lw < sw:
+def _template_ncc(hay: np.ndarray, needle: np.ndarray, scales: list[float]) -> float:
+    """Sucht needle (ggf. skaliert) in hay; max NCC."""
+    hh, hw = hay.shape[:2]
+    nh, nw = needle.shape[:2]
+    if nh < 24 or nw < 24 or hh < 40 or hw < 40:
         return 0.0
-
     best = 0.0
-    for scale in cfg["crop_scales"]:
-        tw, th = int(sw * scale), int(sh * scale)
-        if tw < 32 or th < 32 or tw >= lw or th >= lh:
+    for scale in scales:
+        tw, th = int(nw * scale), int(nh * scale)
+        if tw < 28 or th < 28:
             continue
-        templ = cv2.resize(small, (tw, th), interpolation=cv2.INTER_AREA)
+        if tw >= hw or th >= hh:
+            continue
+        templ = cv2.resize(needle, (tw, th), interpolation=cv2.INTER_AREA)
+        if float(np.std(templ)) < 8.0:
+            continue
         try:
-            res = cv2.matchTemplate(large, templ, cv2.TM_CCOEFF_NORMED)
+            res = cv2.matchTemplate(hay, templ, cv2.TM_CCOEFF_NORMED)
         except cv2.error:
             continue
         _min_v, max_v, _min_l, _max_l = cv2.minMaxLoc(res)
@@ -146,8 +160,31 @@ def _crop_template_score(a: Thumb, b: Thumb, cfg: dict) -> float:
     return best
 
 
+def _edge(gray: np.ndarray) -> np.ndarray:
+    return cv2.Canny(gray, 40, 120)
+
+
+def _crop_template_score(a: Thumb, b: Thumb, cfg: dict) -> float:
+    """Prüft Detailfoto/Ausschnitt in beide Richtungen (Grau + Kanten)."""
+    scales = list(cfg["crop_scales"])
+    min_tex = float(cfg["crop_min_texture"])
+
+    pairs = ((a.gray, b.gray), (b.gray, a.gray))
+    best = 0.0
+    for needle, hay in pairs:
+        if float(np.std(needle)) < min_tex:
+            continue
+        # Grau
+        best = max(best, _template_ncc(hay, needle, scales))
+        # Kanten — robuster bei Kraftkarton/Lichtwechsel
+        best = max(best, _template_ncc(_edge(hay), _edge(needle), scales))
+        if best >= 0.95:
+            break
+    return best
+
+
 def _orb_homography(a: Thumb, b: Thumb, cfg: dict) -> tuple[float, str]:
-    if a.desc is None or b.desc is None or len(a.kp) < 12 or len(b.kp) < 12:
+    if a.desc is None or b.desc is None or len(a.kp) < 10 or len(b.kp) < 10:
         return 0.0, "orb_skip"
 
     bf = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=False)
@@ -170,7 +207,7 @@ def _orb_homography(a: Thumb, b: Thumb, cfg: dict) -> tuple[float, str]:
 
     src = np.float32([a.kp[m.queryIdx].pt for m in good]).reshape(-1, 1, 2)
     dst = np.float32([b.kp[m.trainIdx].pt for m in good]).reshape(-1, 1, 2)
-    H, mask = cv2.findHomography(src, dst, cv2.RANSAC, 4.0)
+    H, mask = cv2.findHomography(src, dst, cv2.RANSAC, 4.5)
     if H is None or mask is None:
         return 0.0, "no_homography"
 
