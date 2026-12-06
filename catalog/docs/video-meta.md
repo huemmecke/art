@@ -23,6 +23,9 @@ Ingest legt `.mov` zunächst nach `work/` (wie Fotos).
 work/ready/{work_id}/{work_id}.mov
 ```
 
+Lose Duplikate im `work/`-Root (wenn schon eine Kopie unter `ready/` liegt) werden entfernt bzw. nachgesweeped.  
+`reset_and_rerun.sh` bricht ab, wenn danach noch Medien im `work/`-Root liegen.
+
 Danach vergibt `assign_work_ids.py` `MH-{JAHR}-{UID}` und benennt Ordner/Datei um.
 
 ## Skript

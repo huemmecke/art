@@ -8,7 +8,7 @@ MOV/MP4 liefern auf dem iPhone brauchbare **Aufnahmezeit + GPS**. Das ist jetzt 
 
 - `catalog/scripts/media_meta.py`: EXIF (Still) + QuickTime via `ffprobe` (Video)
 - `assign_work_ids.py`: Video-only Primary, Jahr aus `creationdate`, `capture.location` + `device`
-- `build_work_sidecars.py`: Videos landen wie Stills unter `work/ready/{work_id}/` (nicht in `work/`-Root)
+- `build_work_sidecars.py`: Videos landen wie Stills unter `work/ready/{work_id}/`; Root-Orphans werden gesweeped; Reset prüft `work/`-Root
 - Spec/Docs: `docs/video-meta.md`, Sidecar-Spec, Architektur-Hinweis
 - Board: **T016 done** (Teil von M5); T009 bleibt für Proxy/Keyframes
 

@@ -15,6 +15,7 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
 import sys
 import uuid
 from pathlib import Path
@@ -124,19 +125,48 @@ def rewrite_member_paths(work: dict, old_id: str, new_id: str) -> None:
                 )
 
 
-def rename_ready_tree(ready_root: Path, old_id: str, new_id: str, *, dry_run: bool) -> list[str]:
+def rename_ready_tree(
+    ready_root: Path,
+    old_id: str,
+    new_id: str,
+    *,
+    dry_run: bool,
+    work_root: Path | None = None,
+) -> list[str]:
     log: list[str] = []
     src_dir = ready_root / old_id
     dst_dir = ready_root / new_id
+
+    # Lose Dateien in work/ (nicht ready/) einsammeln — typisch alte .mov-Lage
+    if work_root and work_root.is_dir():
+        for p in sorted(work_root.iterdir()):
+            if not p.is_file():
+                continue
+            stem = p.stem
+            if stem != old_id and not stem.startswith(f"{old_id}__"):
+                continue
+            dest_dir = dst_dir if not dry_run else ready_root / new_id
+            new_name = p.name.replace(old_id, new_id, 1)
+            log.append(f"work/{p.name} → ready/{new_id}/{new_name}")
+            if not dry_run:
+                dest_dir.mkdir(parents=True, exist_ok=True)
+                dest = dest_dir / new_name
+                if dest.exists():
+                    p.unlink()
+                else:
+                    shutil.move(str(p), str(dest))
+
     if not src_dir.is_dir():
         for p in ready_root.glob(f"{old_id}*"):
             if p.is_file():
                 new_name = p.name.replace(old_id, new_id, 1)
                 log.append(f"{p.name} → {new_name}")
                 if not dry_run:
-                    p.rename(ready_root / new_name)
+                    dest = ready_root / new_id
+                    dest.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(p), str(dest / new_name))
         return log
-    if dst_dir.exists():
+    if dst_dir.exists() and dst_dir.resolve() != src_dir.resolve():
         raise RuntimeError(f"Zielordner existiert bereits: {dst_dir}")
     log.append(f"dir {old_id}/ → {new_id}/")
     if dry_run:
@@ -322,7 +352,13 @@ def main() -> None:
                 f"{', ' + when.date().isoformat() if when else ''}{gps_bit})"
             )
             try:
-                for line in rename_ready_tree(ready_root, old_id, new_id, dry_run=args.dry_run):
+                for line in rename_ready_tree(
+                    ready_root,
+                    old_id,
+                    new_id,
+                    dry_run=args.dry_run,
+                    work_root=root / "work",
+                ):
                     print(f"    {line}")
             except Exception as exc:
                 print(f"  !! {old_id}: {exc}")

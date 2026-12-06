@@ -8,6 +8,7 @@ import datetime as dt
 import json
 import os
 import re
+import shutil
 import sys
 import uuid
 from collections import defaultdict
@@ -184,12 +185,53 @@ def apply_renames(
         dest.parent.mkdir(parents=True, exist_ok=True)
         if dest.exists() and dest.resolve() != src.resolve():
             die(f"Ziel existiert bereits: {dest}")
-        src.rename(tmp)
+        # shutil.move: robust bei großen MOVs / manchen macOS-Volumes
+        shutil.move(str(src), str(tmp))
     for src, tmp, dest, aid, v_idx in tmp_map:
-        tmp.rename(dest)
-        print(f"    rename {src.name} → {dest.name}")
+        shutil.move(str(tmp), str(dest))
+        print(f"    move {src} → {dest}")
         results.append((dest, aid, v_idx, True))
     return results
+
+
+def sweep_loose_media(
+    work_root: Path,
+    ready_root: Path,
+    *,
+    dry_run: bool,
+) -> int:
+    """Lose Dateien direkt in work/ (nicht in ready/) nach work/ready/{id}/ schieben.
+
+    Typisches Restproblem: Ingest legt .mov nach work/, ein älterer Lauf hat schon
+    ready/{id}/ — Dedup behält ready und die Root-Kopie blieb liegen.
+    """
+    if not work_root.is_dir():
+        return 0
+    moved = 0
+    for p in sorted(work_root.iterdir()):
+        if not p.is_file():
+            continue
+        if p.name.startswith(".") or p.name == "catalog.json":
+            continue
+        if p.suffix.lower() not in IMAGE_EXTS | VIDEO_EXTS:
+            continue
+        ref = parse_legacy_path(p.name)
+        wid = re.sub(r"__v\d+$", "", ref.work_id, flags=re.I)
+        dest_dir = ready_root / wid
+        dest = dest_dir / f"{wid}{p.suffix.lower()}"
+        print(f"    sweep {p.name} → ready/{wid}/{dest.name}")
+        if dry_run:
+            moved += 1
+            continue
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        if dest.exists():
+            # Ziel existiert schon — Root-Duplikat entfernen
+            print(f"      (Ziel existiert — lösche lose Kopie)")
+            p.unlink()
+        else:
+            shutil.move(str(p), str(dest))
+        moved += 1
+    return moved
 
 
 def catalog_data_available(config: dict) -> Path | None:
@@ -448,7 +490,7 @@ def main() -> None:
             write_json(out_root / "sidecars" / "works" / f"{work_id}.json", work)
 
     # Videos: eigene Werke (noch nicht auto an Still gelinkt), aber wie Stills nach ready/
-    # Dedup: gleicher Dateiname → ready/ bevorzugen (Ingest lässt .mov oft in work/ liegen)
+    # Dedup: gleicher Dateiname → ready/ bevorzugen; Root-Duplikate danach entfernen
     video_by_name: dict[str, Path] = {}
     for vp in videos:
         key = vp.name.lower()
@@ -460,6 +502,19 @@ def main() -> None:
         cur_in_ready = "ready" in vp.parts
         if cur_in_ready and not prev_in_ready:
             video_by_name[key] = vp
+
+    # Orphans: gleiche Datei noch lose in work/, obwohl ready/-Kopie bevorzugt wird
+    preferred_resolved = {p.resolve() for p in video_by_name.values()}
+    for vp in videos:
+        if vp.resolve() in preferred_resolved:
+            continue
+        if "ready" in vp.parts:
+            continue
+        if args.rename and not args.dry_run and vp.is_file():
+            print(f"    rm orphan duplicate {vp}")
+            vp.unlink()
+        elif args.dry_run:
+            print(f"    dry-rm orphan duplicate {vp}")
 
     for vp in sorted(video_by_name.values(), key=lambda p: p.name.lower()):
         ref = parse_legacy_path(vp.name)
@@ -521,6 +576,14 @@ def main() -> None:
         )
         asset_n += 1
         print(f"  · {wid}  videos=1  [filename→ready]")
+
+    # Safety net: alles was noch lose in work/ liegt → ready/
+    work_root = out_root / "work"
+    if args.rename:
+        swept = sweep_loose_media(work_root, ready_root, dry_run=args.dry_run)
+        if swept:
+            renamed_n += swept
+            print(f"  sweep: {swept} lose Datei(en) aus work/ → ready/")
 
     catalog = {
         "schema": "huemmecke.catalog/v0",

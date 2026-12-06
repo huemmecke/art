@@ -31,10 +31,15 @@ for f in paths.py wv.py media_meta.py visual_group.py ingest.py assign_ids.py bu
   echo "→ $f"
   curl -fsSL -H 'Cache-Control: no-cache' "$BASE/$f?$(date +%s)" -o "$SCRIPTS/$f"
 done
-chmod +x "$SCRIPTS"/*.py "$SCRIPTS/sync_scripts_mac.sh" 2>/dev/null || true
-echo "OK: Skripte in $SCRIPTS"
+chmod +x "$SCRIPTS"/*.py "$SCRIPTS"/*.sh 2>/dev/null || true
+
+# Sanity: Video→ready Fix muss im Sync landen
+if ! grep -q "sweep_loose_media" "$SCRIPTS/build_work_sidecars.py"; then
+  echo "FEHLER: build_work_sidecars.py ohne sweep_loose_media — falscher/alter Stand (ref=$REF)" >&2
+  exit 1
+fi
+echo "OK: Skripte in $SCRIPTS (Video-sweep vorhanden)"
 echo "Danach:"
 echo "  source catalog/config/local-paths.env 2>/dev/null || true"
 echo "  source catalog/.venv/bin/activate 2>/dev/null || true"
-echo "  python catalog/scripts/build_work_sidecars.py"
-echo "  python catalog/scripts/vision_enrich.py"
+echo "  bash catalog/scripts/reset_and_rerun.sh"

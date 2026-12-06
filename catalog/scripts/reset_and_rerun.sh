@@ -59,6 +59,28 @@ fi
 echo "==> build_work_sidecars.py"
 python catalog/scripts/build_work_sidecars.py
 
+# Guard: keine Medien lose in work/ (müssen unter work/ready/ liegen)
+loose=$(find "$WORK" -maxdepth 1 -type f \( \
+  -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.heic' -o \
+  -iname '*.heif' -o -iname '*.tif' -o -iname '*.tiff' -o -iname '*.mp4' -o \
+  -iname '*.mov' -o -iname '*.m4v' \
+\) 2>/dev/null | wc -l | tr -d ' ')
+if [[ "$loose" -gt 0 ]]; then
+  echo "!! $loose Datei(en) noch lose in work/ — erneuter Sweep:"
+  python catalog/scripts/build_work_sidecars.py
+  loose=$(find "$WORK" -maxdepth 1 -type f \( \
+    -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.heic' -o \
+    -iname '*.heif' -o -iname '*.tif' -o -iname '*.tiff' -o -iname '*.mp4' -o \
+    -iname '*.mov' -o -iname '*.m4v' \
+  \) 2>/dev/null | wc -l | tr -d ' ')
+  if [[ "$loose" -gt 0 ]]; then
+    echo "!! FEHLER: immer noch $loose lose Datei(en) in $WORK" >&2
+    find "$WORK" -maxdepth 1 -type f \( -iname '*.mov' -o -iname '*.mp4' -o -iname '*.m4v' \) -print >&2 || true
+    exit 1
+  fi
+fi
+echo "    work/-Root ohne lose Medien OK"
+
 echo "==> vision_enrich.py (lokales Qwen2.5-VL, Default 3B)"
 # 7B OOM auf vielen 32‑GB-Minis — 3B erzwingen, außer explizit gesetzt
 export CATALOG_VLM_REPO="${CATALOG_VLM_REPO:-mlx-community/Qwen2.5-VL-3B-Instruct-4bit}"
@@ -71,6 +93,13 @@ python catalog/scripts/assign_work_ids.py || {
   echo "  !! ID-Assign übersprungen"
 }
 
+loose=$(find "$WORK" -maxdepth 1 -type f \( -iname '*.mov' -o -iname '*.mp4' -o -iname '*.m4v' \) 2>/dev/null | wc -l | tr -d ' ')
+if [[ "$loose" -gt 0 ]]; then
+  echo "!! FEHLER: $loose Video(s) noch in work/-Root nach assign" >&2
+  find "$WORK" -maxdepth 1 -type f \( -iname '*.mov' -o -iname '*.mp4' -o -iname '*.m4v' \) -print >&2
+  exit 1
+fi
+
 echo "==> Fertig"
 ls -la "$DATA/catalog.json"
-python -c "import json; d=json.load(open('$DATA/catalog.json')); print(f\"    {d['work_count']} Werke, {d['asset_count']} Assets\"); n=sum(1 for w in d.get('works',[]) if (w.get('catalog') or {}).get('description')); print(f\"    davon mit Beschreibung: {n}\")"
+python -c "import json; d=json.load(open('$DATA/catalog.json')); print(f\"    {d['work_count']} Werke, {d['asset_count']} Assets\"); n=sum(1 for w in d.get('works',[]) if (w.get('catalog') or {}).get('description')); print(f\"    davon mit Beschreibung: {n}\"); import os; r=os.path.join('$DATA','work','ready'); print(f\"    ready-Ordner: {len([x for x in os.listdir(r) if not x.startswith('.')]) if os.path.isdir(r) else 0}\")"
