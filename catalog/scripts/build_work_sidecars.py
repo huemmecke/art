@@ -308,7 +308,7 @@ def main() -> None:
         clusters = cluster_paths(
             stills,
             cfg=visual_cfg,
-            min_score=float(visual_cfg.get("min_score", 0.58)),
+            min_score=float(visual_cfg.get("min_score", 0.70)),
             seed_groups=dict(seed_groups),
         )
     else:
@@ -343,10 +343,19 @@ def main() -> None:
             work_id = f"{work_id}-{uuid.uuid4().hex[:4]}"
         used_work_ids.add(work_id)
 
-        # Primary = größtes Bild (bereits in visual_group sortiert); sonst cam sort
-        # cluster[0] is largest if visual; re-affirm by filesize pixels via order
-        primary = cluster[0]
-        variants = cluster[1:]
+        # Primary: lieber Original ohne Variante mit passender Nummer, sonst größtes Bild
+        primary = None
+        for p in cluster:
+            ref = parse_legacy_path(p.name)
+            stem_id = re.sub(r"__v\d+$", "", ref.work_id, flags=re.I)
+            if stem_id == work_id and ref.variant_index == 0 and not ref.framed:
+                primary = p
+                break
+        if primary is None:
+            primary = cluster[0]
+        variants = [p for p in cluster if p.resolve() != primary.resolve()]
+        # stabile Reihenfolge der Varianten
+        variants.sort(key=cam_sort_key)
 
         # Framed mit gleichem Seed-Stem wie irgendein Member
         cluster_framed: list[Path] = []

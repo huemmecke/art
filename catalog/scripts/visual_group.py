@@ -1,4 +1,9 @@
-"""Visuelle Gruppierung: gleiche Arbeit trotz anderer Ausschnitte/Dateinamen."""
+"""Visuelle Gruppierung: gleiche Arbeit trotz anderer Ausschnitte/Dateinamen.
+
+Nur geometrische Evidenz zählt (ORB+Homographie oder Template-Match Crop).
+Reines Farb-Histogramm reicht bei Kraftkarton/ähnlichem Licht NICHT — sonst
+werden fremde Werke zusammengeworfen.
+"""
 
 from __future__ import annotations
 
@@ -8,16 +13,16 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-# Defaults — per pipeline.yaml überschreibbar
 DEFAULTS = {
     "max_side": 900,
-    "orb_features": 1200,
-    "ratio_test": 0.75,
-    "min_good_matches": 28,
-    "min_inliers": 12,
-    "min_inlier_ratio": 0.22,
-    "hist_min_corr": 0.88,
-    "hist_gate": 0.55,  # darunter ORB gar nicht erst
+    "orb_features": 1600,
+    "ratio_test": 0.72,
+    "min_good_matches": 35,
+    "min_inliers": 18,
+    "min_inlier_ratio": 0.30,
+    "hist_gate": 0.40,  # nur grober Prefilter, kein Merge-Kriterium
+    "crop_min_score": 0.78,  # matchTemplate NCC
+    "crop_scales": [0.55, 0.7, 0.85, 1.0, 1.15, 1.3],
 }
 
 
@@ -59,12 +64,15 @@ def _load_bgr(path: Path, max_side: int) -> np.ndarray | None:
     data = np.fromfile(str(path), dtype=np.uint8)
     img = cv2.imdecode(data, cv2.IMREAD_COLOR)
     if img is None:
-        # Fallback Pillow (HEIC etc.)
         try:
             from PIL import Image
-            import pillow_heif
 
-            pillow_heif.register_heif_opener()
+            try:
+                import pillow_heif
+
+                pillow_heif.register_heif_opener()
+            except ImportError:
+                pass
             with Image.open(path) as im:
                 im = im.convert("RGB")
                 arr = np.array(im)
@@ -110,25 +118,46 @@ def _hist_corr(a: np.ndarray, b: np.ndarray) -> float:
     return float(cv2.compareHist(ha, hb, cv2.HISTCMP_CORREL))
 
 
-def pair_score(a: Thumb, b: Thumb, cfg: dict | None = None) -> tuple[float, str]:
-    """Score 0..1 und Methode. Hoch = gleiche Arbeit / Ausschnitt."""
-    c = {**DEFAULTS, **(cfg or {})}
-    hist = _hist_corr(a.bgr, b.bgr)
-    if hist < float(c["hist_gate"]):
-        return 0.0, "hist_reject"
+def _crop_template_score(a: Thumb, b: Thumb, cfg: dict) -> float:
+    """Prüft, ob das kleinere Bild ein Ausschnitt des größeren ist."""
+    if a.pixels <= b.pixels:
+        small, large = a.gray, b.gray
+    else:
+        small, large = b.gray, a.gray
 
-    if a.desc is None or b.desc is None or len(a.kp) < 8 or len(b.kp) < 8:
-        # nur Histogramm
-        return (hist if hist >= float(c["hist_min_corr"]) else 0.0), "hist"
+    sh, sw = small.shape[:2]
+    lh, lw = large.shape[:2]
+    if sh < 40 or sw < 40 or lh < sh or lw < sw:
+        return 0.0
+
+    best = 0.0
+    for scale in cfg["crop_scales"]:
+        tw, th = int(sw * scale), int(sh * scale)
+        if tw < 32 or th < 32 or tw >= lw or th >= lh:
+            continue
+        templ = cv2.resize(small, (tw, th), interpolation=cv2.INTER_AREA)
+        try:
+            res = cv2.matchTemplate(large, templ, cv2.TM_CCOEFF_NORMED)
+        except cv2.error:
+            continue
+        _min_v, max_v, _min_l, _max_l = cv2.minMaxLoc(res)
+        if max_v > best:
+            best = float(max_v)
+    return best
+
+
+def _orb_homography(a: Thumb, b: Thumb, cfg: dict) -> tuple[float, str]:
+    if a.desc is None or b.desc is None or len(a.kp) < 12 or len(b.kp) < 12:
+        return 0.0, "orb_skip"
 
     bf = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=False)
     try:
         raw = bf.knnMatch(a.desc, b.desc, k=2)
     except cv2.error:
-        return (hist if hist >= float(c["hist_min_corr"]) else 0.0), "hist"
+        return 0.0, "orb_err"
 
     good = []
-    ratio = float(c["ratio_test"])
+    ratio = float(cfg["ratio_test"])
     for pair in raw:
         if len(pair) < 2:
             continue
@@ -136,38 +165,52 @@ def pair_score(a: Thumb, b: Thumb, cfg: dict | None = None) -> tuple[float, str]
         if m.distance < ratio * n.distance:
             good.append(m)
 
-    if len(good) < int(c["min_good_matches"]):
-        if hist >= float(c["hist_min_corr"]):
-            return hist * 0.85, "hist_weak_orb"
+    if len(good) < int(cfg["min_good_matches"]):
         return 0.0, "orb_few"
 
     src = np.float32([a.kp[m.queryIdx].pt for m in good]).reshape(-1, 1, 2)
     dst = np.float32([b.kp[m.trainIdx].pt for m in good]).reshape(-1, 1, 2)
-    H, mask = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
+    H, mask = cv2.findHomography(src, dst, cv2.RANSAC, 4.0)
     if H is None or mask is None:
         return 0.0, "no_homography"
+
     inliers = int(mask.ravel().sum())
     ratio_in = inliers / max(len(good), 1)
-    if inliers < int(c["min_inliers"]) or ratio_in < float(c["min_inlier_ratio"]):
-        if hist >= float(c["hist_min_corr"]) and inliers >= 8:
-            return 0.55 + 0.2 * ratio_in, "partial"
+    if inliers < int(cfg["min_inliers"]) or ratio_in < float(cfg["min_inlier_ratio"]):
         return 0.0, "orb_reject"
 
-    # Starke Evidenz: Homographie → gleicher Bildinhalt (auch Crop/Zoom)
-    score = min(1.0, 0.55 + 0.35 * ratio_in + 0.1 * min(hist, 1.0))
+    score = min(1.0, 0.62 + 0.38 * ratio_in)
     return score, "orb_homography"
+
+
+def pair_score(a: Thumb, b: Thumb, cfg: dict | None = None) -> tuple[float, str]:
+    """Nur geometrische Treffer (Homographie / Crop-Template) — kein Histogramm-Merge."""
+    c = {**DEFAULTS, **(cfg or {})}
+    hist = _hist_corr(a.bgr, b.bgr)
+    if hist < float(c["hist_gate"]):
+        return 0.0, "hist_reject"
+
+    orb_score, orb_method = _orb_homography(a, b, c)
+    if orb_score > 0:
+        return orb_score, orb_method
+
+    crop = _crop_template_score(a, b, c)
+    if crop >= float(c["crop_min_score"]):
+        return min(1.0, 0.55 + 0.45 * crop), "crop_template"
+
+    return 0.0, "no_match"
 
 
 def cluster_paths(
     paths: list[Path],
     *,
     cfg: dict | None = None,
-    min_score: float = 0.58,
+    min_score: float = 0.70,
     seed_groups: dict[str, list[Path]] | None = None,
 ) -> list[list[Path]]:
     """
-    Liefert Cluster von Pfaden.
-    seed_groups: bereits bekannte Dateiname-Gruppen (werden vorab vereint).
+    Cluster von Pfaden.
+    seed_groups: Dateiname-Gruppen (IMG_0614 + Varianten) werden vorab vereint.
     """
     thumbs = prepare_thumbs(paths, cfg)
     if not thumbs:
@@ -176,16 +219,14 @@ def cluster_paths(
     index = {t.path.resolve(): i for i, t in enumerate(thumbs)}
     uf = UnionFind(len(thumbs))
 
-    # 1) Dateiname-Seeds
     if seed_groups:
         for _gid, members in seed_groups.items():
             ids = [index[m.resolve()] for m in members if m.resolve() in index]
             for i in ids[1:]:
                 uf.union(ids[0], i)
 
-    # 2) Paarweise visuelle Matches
     n = len(thumbs)
-    print(f"  visual: {n} Bilder, Paarvergleich…")
+    print(f"  visual: {n} Bilder, Paarvergleich (nur Geometrie/Crop)…")
     merges = 0
     for i in range(n):
         for j in range(i + 1, n):
@@ -207,7 +248,7 @@ def cluster_paths(
 
     clusters: list[list[Path]] = []
     for members in buckets.values():
-        # Primary = größte Fläche (meist vollster Ausschnitt)
+        # größte Fläche zuerst (voller Frame), Name als Tiebreaker
         members_sorted = sorted(members, key=lambda t: (-t.pixels, t.path.name))
         clusters.append([t.path for t in members_sorted])
 

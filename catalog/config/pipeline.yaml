@@ -14,18 +14,19 @@ qr:
   quarantine_on_fail: true
   fallback: filename
 
-# Werk-Gruppen: Dateiname + visuelle Ausschnitt-Erkennung (ORB/Homographie)
+# Werk-Gruppen: Dateiname + Geometrie (ORB/Homographie) / Crop-Template
+# Kein Histogramm-Merge (Kraftkarton sieht farblich zu ähnlich aus).
 grouping:
   visual:
     enabled: true
-    min_score: 0.58
+    min_score: 0.70
     max_side: 900
-    orb_features: 1200
-    min_good_matches: 28
-    min_inliers: 12
-    min_inlier_ratio: 0.22
-    hist_min_corr: 0.88
-    hist_gate: 0.55
+    orb_features: 1600
+    min_good_matches: 35
+    min_inliers: 18
+    min_inlier_ratio: 0.30
+    hist_gate: 0.40
+    crop_min_score: 0.78
 
 ocr_year:
   enabled: true
