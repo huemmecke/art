@@ -1,71 +1,75 @@
-# Gruppenfotos mit mehreren Werken
-
-Manchmal liegt mehr als eine Zeichnung auf demselben Foto.  
-Wir **schneiden nichts aus**. Jedes Werk behält seine eigenen Fotos; das Gruppenfoto ist nur ein **Verweis**.
+# Gruppenfotos — relationaler Pointer
 
 ## In einfachen Worten
 
-- Werk A hat seine normalen Fotos.
-- Es gibt zusätzlich ein Gruppenfoto (mehrere Zeichnungen darauf).
-- Am Werk steht ein **Pointer**: „kommt auch vor auf Gruppenfoto X“.
-- Am Gruppenfoto steht die Liste: „zeigt Werke A, B, C“.
+1. Das **Gruppenfoto** bekommt wie jedes andere Medium eine **eigene unique ID** (z. B. `MH-2022-…`).
+2. Die **Einzelwerke** behalten ihre eigenen IDs und Fotos.
+3. Am Einzelwerk steht nur ein **Verweis** auf die Gruppenfoto-ID — klassisch relational (Foreign Key).
 
-So weiß man später: Einzelaufnahme und Gruppenfoto gehören zusammen — ohne doppelte Katalogeinträge aus Crops.
+Kein Ausschneiden. Kein „ein Foto = viele Werke in einer ID“.
 
-## Katalog-Modell
+## Relation
 
-Am **Werk** (Pointer hinaus):
+```text
+Werk A  ──also_on──►  Gruppenfoto G
+Werk B  ──also_on──►  Gruppenfoto G
+Werk C  ──also_on──►  Gruppenfoto G
 
-```json
-{
-  "work_id": "MH-2022-A1B2C3D4",
-  "members": { "stills": [ "…" ], "videos": [] },
-  "also_on": [
-    {
-      "sheet_work_id": "IMG_1200",
-      "sheet_path": "work/ready/IMG_1200/IMG_1200.jpg",
-      "note": "Gruppenfoto Tisch"
-    }
-  ]
-}
+G hat eigene work_id, eigene Datei unter work/ready/{G}/
 ```
 
-Am **Gruppenfoto** (Pointer hinein):
+Die Rückrichtung (`shows_works` am Gruppenfoto) ist **optional / ableitbar** (Werke suchen, die auf `G` zeigen). Primär und kanonisch ist der Pointer **am Werk**.
+
+## Katalog-Felder
+
+**Gruppenfoto** (eigene Zeile / eigenes Werk):
 
 ```json
 {
-  "work_id": "IMG_1200",
-  "catalog": { "work_group": "SHEET", "title": "" },
+  "work_id": "MH-2022-SHEET01",
+  "catalog": {
+    "work_group": "SHEET",
+    "title": "",
+    "language": "de"
+  },
   "members": {
     "stills": [
       {
-        "asset_id": "IMG_1200",
-        "path": "work/ready/IMG_1200/IMG_1200.jpg",
+        "asset_id": "MH-2022-SHEET01",
+        "path": "work/ready/MH-2022-SHEET01/MH-2022-SHEET01.jpg",
         "role": "sheet"
       }
-    ]
+    ],
+    "framed": [],
+    "videos": []
   },
-  "shows_works": ["MH-2022-A1B2C3D4", "MH-2022-E5F6G7H8"],
   "enrichment": {
     "multi_work": true,
-    "multi_work_needs_review": true,
-    "notes": "Gruppenfoto — shows_works nachpflegen"
+    "notes": "Gruppenfoto — wird von anderen Werken referenziert"
   }
 }
 ```
 
-Optional später: grobe Region auf dem Sheet (`x,y,w,h`), wenn man markieren will *wo* das Werk liegt — kein Pflicht-Crop.
+**Einzelwerk** (Pointer auf die Gruppenfoto-ID):
 
-## Was wir nicht tun
+```json
+{
+  "work_id": "MH-2022-A1B2C3D4",
+  "also_on": ["MH-2022-SHEET01"],
+  "members": { "stills": ["…"], "framed": [], "videos": [] }
+}
+```
 
-- Kein automatisches Ausschneiden als eigene Master-Dateien
-- Kein Mergen aller Motive zu einer `work_id`
-- Kein ORB-Merge Sheet ↔ Einzelwerk nur wegen ähnlichem Hintergrund
+`also_on`: Liste von `work_id`s der Gruppenfotos (meist eines).  
+Mehrere Gruppenfotos möglich, falls dasselbe Werk auf mehreren Übersichtsfotos vorkommt.
 
-## Operativ (jetzt)
+## Regeln
 
-1. Gruppenfoto normal ingestieren (eigener Katalog-Eintrag, Flag `multi_work`).
-2. In `shows_works` / `also_on` die Werk-IDs eintragen (manuell oder später UI).
-3. Einzelwerke weiter über ihre eigenen Stills beschreiben (Vision).
+- Jede ID unique im Künstler-Namensraum `MH` (wie immer).
+- Dateiname = ID; Meta nur in `catalog.json`.
+- ORB/Gruppierung: Gruppenfotos (`work_group: SHEET` / `multi_work`) nicht mit Einzelwerken zu einer ID mergen.
+- Vision: am Einzelwerk die Einzelaufnahme; am Sheet optional eigene kurze Notiz.
 
-Ticket: **T017**.
+## Ticket
+
+**T017** — Pointer `also_on` pflegen; Sheet-Einträge mit eigener ID.

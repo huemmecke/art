@@ -111,7 +111,7 @@ sidecars/groups/{WV-ID}.json
 ```
 
 Gruppe = **eine Werkverzeichnis-Nummer** (ein Werk); mehrere Fotos = Varianten `__v1`, `__v2`.  
-Mehrere **Zeichnungen auf einem Foto** ≠ eine Werk-ID — siehe `docs/multi-work-photos.md` (Pointer `also_on` / `shows_works`).
+Gruppenfoto = **eigene unique ID**; Einzelwerke pointen per `also_on` darauf — siehe `docs/multi-work-photos.md`.
 
 ## 3. Ordner
 

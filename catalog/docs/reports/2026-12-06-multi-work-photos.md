@@ -1,14 +1,18 @@
-# Statusreport — Gruppenfoto-Pointer 2026-12-06 (Europe/Berlin)
+# Statusreport — Gruppenfoto relational 2026-12-06 (Europe/Berlin)
 
 ## Verdict
 
-Mehrfach-Aufnahmen werden **nicht** in Crops zerlegt. Stattdessen **Pointer**: Werk ↔ Gruppenfoto (`also_on` / `shows_works`).
+Gruppenfoto = **eigene unique ID**. Einzelwerke tragen `also_on: [gruppenfoto_id]` — klassischer Foreign-Key-Pointer, kein Crop-First.
 
-## Entscheidung (Feedback)
+## Modell
 
-Crop-als-Master war unerwünscht. Gewünscht: wissen, dass ein Werk **auch auf dem Gruppenfoto** vorkommt.
+```text
+Werk → also_on → Gruppenfoto-ID
+```
 
-## Festgehalten
+Rückliste am Sheet optional/ableitbar.
 
-- Spec: `docs/multi-work-photos.md` (überarbeitet)
-- Ticket **T017** angepasst
+## Docs
+
+- `docs/multi-work-photos.md`
+- Ticket **T017**
