@@ -14,11 +14,22 @@ QuickTime-Tags aus iPhone-Videos werden in `catalog.json` geschrieben — **nich
 
 Stills weiter über EXIF (`DateTimeOriginal`, optional GPS).
 
+## Ablage
+
+Ingest legt `.mov` zunächst nach `work/` (wie Fotos).  
+`build_work_sidecars.py` verschiebt sie nach:
+
+```text
+work/ready/{work_id}/{work_id}.mov
+```
+
+Danach vergibt `assign_work_ids.py` `MH-{JAHR}-{UID}` und benennt Ordner/Datei um.
+
 ## Skript
 
 ```bash
-# Teil von assign_work_ids.py (via media_meta.py)
-python catalog/scripts/assign_work_ids.py
+python catalog/scripts/build_work_sidecars.py   # → ready/{id}/ inkl. Videos
+python catalog/scripts/assign_work_ids.py       # QuickTime → Jahr/GPS + MH-ID
 ```
 
 - Video-only-Werke (Gruppe `TL`) bekommen ebenfalls `MH-{JAHR}-{UID}`.

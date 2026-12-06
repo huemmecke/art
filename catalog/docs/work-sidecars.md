@@ -57,5 +57,5 @@ python catalog/scripts/assign_work_ids.py
 # → MH-{JAHR}-{UID}; Still-EXIF / Video-QuickTime → creation_year + capture.*
 ```
 
-Videos (MOV) werden als eigene Werke (`TL`) geführt; Datum/GPS siehe `docs/video-meta.md`.  
+Videos (MOV) werden als eigene Werke (`TL`) geführt und nach `work/ready/{work_id}/` verschoben (nicht im `work/`-Root lassen). Datum/GPS: `docs/video-meta.md`.  
 Vision: `docs/vision.md`.

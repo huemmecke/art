@@ -298,7 +298,7 @@ def main() -> None:
     print(f"  sources: {', '.join(str(s) for s in sources)}")
     print(f"  out:     {catalog_path}")
     print(
-        f"  media:   {len(media)} stills={len(stills)} "
+        f"  media:   {len(media)} stills={len(stills)} videos={len(videos)} "
         f"visual={'on' if use_visual else 'off'} "
         f"rename={'on' if args.rename else 'off'}"
         f"{'  DRY-RUN' if args.dry_run else ''}"
@@ -447,14 +447,40 @@ def main() -> None:
         if args.split and not args.dry_run:
             write_json(out_root / "sidecars" / "works" / f"{work_id}.json", work)
 
-    # Videos separat (noch nicht auto-verlinkt)
+    # Videos: eigene Werke (noch nicht auto an Still gelinkt), aber wie Stills nach ready/
+    # Dedup: gleicher Dateiname → ready/ bevorzugen (Ingest lässt .mov oft in work/ liegen)
+    video_by_name: dict[str, Path] = {}
     for vp in videos:
+        key = vp.name.lower()
+        prev = video_by_name.get(key)
+        if prev is None:
+            video_by_name[key] = vp
+            continue
+        prev_in_ready = "ready" in prev.parts
+        cur_in_ready = "ready" in vp.parts
+        if cur_in_ready and not prev_in_ready:
+            video_by_name[key] = vp
+
+    for vp in sorted(video_by_name.values(), key=lambda p: p.name.lower()):
         ref = parse_legacy_path(vp.name)
-        wid = ref.work_id
+        wid = re.sub(r"__v\d+$", "", ref.work_id, flags=re.I)
         if wid in used_work_ids:
             wid = f"{wid}-{uuid.uuid4().hex[:4]}"
         used_work_ids.add(wid)
         enrich = empty_enrichment(ref.year, ref.year_source)
+
+        dest_dir = ready_root / wid
+        planned = rename_plan([(vp, wid, 0)], dest_dir if args.rename else vp.parent)
+        if not args.rename:
+            finals = [(src, aid, v, False) for src, _d, aid, v in planned]
+        else:
+            if not args.dry_run:
+                dest_dir.mkdir(parents=True, exist_ok=True)
+            finals = apply_renames(planned, dry_run=args.dry_run)
+            renamed_n += sum(1 for *_, r in finals if r)
+
+        final_path, aid, v_idx, _ren = finals[0]
+        legacy = vp.name
         works_out.append(
             {
                 "work_id": wid,
@@ -476,11 +502,11 @@ def main() -> None:
                     "framed": [],
                     "videos": [
                         {
-                            "asset_id": wid,
-                            "path": path_str(vp, path_root),
-                            "legacy_name": vp.name,
+                            "asset_id": aid,
+                            "path": path_str(final_path, path_root),
+                            "legacy_name": legacy,
                             "role": "video",
-                            "variant_index": 0,
+                            "variant_index": v_idx,
                         }
                     ],
                 },
@@ -494,6 +520,7 @@ def main() -> None:
             }
         )
         asset_n += 1
+        print(f"  · {wid}  videos=1  [filename→ready]")
 
     catalog = {
         "schema": "huemmecke.catalog/v0",
