@@ -14,8 +14,8 @@ Aus chaotisch fotografierten Arbeiten (mit QR und dezentem Entstehungsjahr) werd
 
 ## Aktueller Stand
 - Milestone **M0** erledigt (Board/Specs/CLI)
-- Milestone **M1** aktiv: Ingest + QR
-- Nächstes Ticket: `python3 catalog/scripts/board.py next` → T004
+- Milestone **M1** aktiv: Ingest erledigt (**T004**), als Nächstes QR (**T005**)
+- Nächstes Ticket: `python3 catalog/scripts/board.py next` → T005
 
 ## Schnellstart Mac Mini
 ```bash

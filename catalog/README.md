@@ -17,6 +17,15 @@ python catalog/scripts/board.py next
 ```
 Details: [docs/mac-setup.md](docs/mac-setup.md)
 
+## Ingest (T004)
+```bash
+source catalog/config/local-paths.env   # auf dem Mac
+source catalog/.venv/bin/activate
+# Medien nach $CATALOG_DATA_ROOT/inbox/
+python catalog/scripts/ingest.py
+```
+Details: [docs/ingest.md](docs/ingest.md)
+
 ## Nur Board (ohne Vision)
 ```bash
 python3 -m pip install -r catalog/requirements.txt
