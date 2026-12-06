@@ -47,6 +47,9 @@ echo "→ vision_enrich.py (lokales Qwen2.5-VL, Default 3B)"
 export CATALOG_VLM_REPO="${CATALOG_VLM_REPO:-mlx-community/Qwen2.5-VL-3B-Instruct-4bit}"
 python catalog/scripts/vision_enrich.py || echo "  !! Vision übersprungen/fehlgeschlagen"
 echo
+echo "→ assign_work_ids.py (MH-{JAHR}-{UID}, flat ready/, inkl. MOV)"
+python catalog/scripts/assign_work_ids.py || echo "  !! ID-Assign übersprungen"
+echo
 echo "════════════════════════════════════════"
 echo "  Fertig"
 if [[ -f "$CATALOG_DATA_ROOT/catalog.json" ]]; then
