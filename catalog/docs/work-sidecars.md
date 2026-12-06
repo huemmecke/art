@@ -30,7 +30,7 @@ python catalog/scripts/build_work_sidecars.py --split       # + Einzel-JSONs
 
 1. **Dateiname:** `IMG_0614` + `IMG_0614 (2)` → dieselbe Gruppe  
 2. **Visuell (ORB + Homographie):** andere `IMG_*` mit gleichem Motiv/Ausschnitt → zusammengeführt  
-3. **Rename:** `work/ready/{work_id}/{work_id}.jpeg`, `{work_id}__v1.jpeg`, …
+3. **Rename (flach):** `work/ready/{work_id}.jpeg`, `{work_id}__v1.jpeg`, `{work_id}.mov`, …
 
 ```bash
 python catalog/scripts/build_work_sidecars.py            # visual an
@@ -41,8 +41,9 @@ python catalog/scripts/build_work_sidecars.py --no-visual # nur Dateiname
 
 | Vorher | Nachher |
 |---|---|
-| `IMG_0614 (2).jpeg` | `work/ready/IMG_0614/IMG_0614__v1.jpeg` |
-| `IMG_0655.jpeg` (Ausschnitt von 0654) | `work/ready/IMG_0654/IMG_0654__v1.jpeg` |
+| `IMG_0614 (2).jpeg` | `work/ready/IMG_0614__v1.jpeg` |
+| `IMG_0655.jpeg` (Ausschnitt von 0654) | `work/ready/IMG_0654__v1.jpeg` |
+| `IMG_3736.mov` | `work/ready/IMG_3736.mov` (später `MH-{JAHR}-{UID}.mov`) |
 | viele Sidecars | **eine** `catalog.json` |
 
 Jahr/Technik bleiben in der Katalogdatei nachpflegbar.
@@ -57,5 +58,5 @@ python catalog/scripts/assign_work_ids.py
 # → MH-{JAHR}-{UID}; Still-EXIF / Video-QuickTime → creation_year + capture.*
 ```
 
-Videos (MOV) werden als eigene Werke (`TL`) geführt und nach `work/ready/{work_id}/` verschoben (nicht im `work/`-Root lassen). Datum/GPS: `docs/video-meta.md`.  
+Videos (MOV) wie Bilder: flach `work/ready/{id}.mov`. Datum/GPS: `docs/video-meta.md`.  
 Vision: `docs/vision.md`.

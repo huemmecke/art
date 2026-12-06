@@ -113,15 +113,18 @@ sidecars/groups/{WV-ID}.json
 Gruppe = **eine Werkverzeichnis-Nummer** (ein Werk); mehrere Fotos = Varianten `__v1`, `__v2`.  
 Gruppenfoto = **eigene unique ID**; Einzelwerke pointen per `also_on` darauf — siehe `docs/multi-work-photos.md`.
 
-## 3. Ordner
+## 3. Ablage (flach)
 
 ```text
-work/ready/{WV-ID}/
+work/ready/
   MH-2024-ARTC-V02-woolhead-01.jpg
   MH-2024-ARTC-V02-woolhead-01__v1.jpg
+  MH-2022-8HPZMSM4.mov
 masters/MH-2024-ARTC-V02-woolhead-01.jpg
 derivatives/web/MH-2024-ARTC-V02-woolhead-01__web.webp
 ```
+
+Kein Unterordner pro Werk — ID steckt im Dateinamen.
 
 ## 4. Abbildung aus Kamera-Batch (ohne QR)
 

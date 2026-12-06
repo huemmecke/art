@@ -194,20 +194,57 @@ def apply_renames(
     return results
 
 
+def _flat_dest(ready_root: Path, asset_id: str, src: Path) -> Path:
+    return ready_root / f"{asset_id}{src.suffix.lower()}"
+
+
+def flatten_ready_subdirs(ready_root: Path, *, dry_run: bool) -> int:
+    """Alte Layouts work/ready/{id}/{id}.ext → flach work/ready/{id}.ext."""
+    if not ready_root.is_dir():
+        return 0
+    moved = 0
+    for sub in sorted(ready_root.iterdir()):
+        if not sub.is_dir() or sub.name.startswith("."):
+            continue
+        for p in sorted(sub.iterdir()):
+            if not p.is_file() or p.name.startswith("."):
+                continue
+            if p.suffix.lower() not in IMAGE_EXTS | VIDEO_EXTS:
+                continue
+            # Dateiname möglichst beibehalten (schon {id} oder {id}__vN)
+            dest = ready_root / p.name
+            print(f"    flatten {sub.name}/{p.name} → ready/{p.name}")
+            if dry_run:
+                moved += 1
+                continue
+            if dest.exists() and dest.resolve() != p.resolve():
+                print("      (Ziel existiert — lösche Nested-Kopie)")
+                p.unlink()
+            else:
+                shutil.move(str(p), str(dest))
+            moved += 1
+        if not dry_run:
+            # leeren Unterordner entfernen
+            try:
+                next(sub.iterdir())
+            except StopIteration:
+                sub.rmdir()
+            except OSError:
+                pass
+    return moved
+
+
 def sweep_loose_media(
     work_root: Path,
     ready_root: Path,
     *,
     dry_run: bool,
 ) -> int:
-    """Lose Dateien direkt in work/ (nicht in ready/) nach work/ready/{id}/ schieben.
-
-    Typisches Restproblem: Ingest legt .mov nach work/, ein älterer Lauf hat schon
-    ready/{id}/ — Dedup behält ready und die Root-Kopie blieb liegen.
-    """
+    """Lose Dateien direkt in work/ → flach nach work/ready/{id}.ext."""
     if not work_root.is_dir():
         return 0
     moved = 0
+    ready_root.mkdir(parents=True, exist_ok=True)
     for p in sorted(work_root.iterdir()):
         if not p.is_file():
             continue
@@ -216,17 +253,22 @@ def sweep_loose_media(
         if p.suffix.lower() not in IMAGE_EXTS | VIDEO_EXTS:
             continue
         ref = parse_legacy_path(p.name)
-        wid = re.sub(r"__v\d+$", "", ref.work_id, flags=re.I)
-        dest_dir = ready_root / wid
-        dest = dest_dir / f"{wid}{p.suffix.lower()}"
-        print(f"    sweep {p.name} → ready/{wid}/{dest.name}")
+        aid = ref.work_id
+        # Varianten-Stem schon im Namen? sonst Primary = work_id
+        stem = p.stem
+        if stem.lower().startswith(aid.lower()) and (
+            stem == aid or stem.lower().startswith(f"{aid.lower()}__")
+        ):
+            aid = stem
+        else:
+            aid = re.sub(r"__v\d+$", "", ref.work_id, flags=re.I)
+        dest = _flat_dest(ready_root, aid, p)
+        print(f"    sweep {p.name} → ready/{dest.name}")
         if dry_run:
             moved += 1
             continue
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        if dest.exists():
-            # Ziel existiert schon — Root-Duplikat entfernen
-            print(f"      (Ziel existiert — lösche lose Kopie)")
+        if dest.exists() and dest.resolve() != p.resolve():
+            print("      (Ziel existiert — lösche lose Kopie)")
             p.unlink()
         else:
             shutil.move(str(p), str(dest))
@@ -406,7 +448,7 @@ def main() -> None:
             if stem in member_stems or stem == work_id:
                 cluster_framed.extend(flist)
 
-        dest_dir = ready_root / work_id
+        # Flat: work/ready/{work_id}.ext, {work_id}__vN.ext, …
         rename_items: list[tuple[Path, str, int]] = []
         rename_items.append((primary, work_id, 0))
         for i, vp in enumerate(variants, start=1):
@@ -414,13 +456,13 @@ def main() -> None:
         for i, fp in enumerate(cluster_framed):
             rename_items.append((fp, f"{work_id}__framed" if i == 0 else f"{work_id}__framed{i}", 0))
 
-        planned = rename_plan(rename_items, dest_dir if args.rename else primary.parent)
+        planned = rename_plan(rename_items, ready_root if args.rename else primary.parent)
         if not args.rename:
             # nur IDs im Katalog, Pfade bleiben
             finals = [(src, aid, v, False) for src, _d, aid, v in planned]
         else:
             if not args.dry_run:
-                dest_dir.mkdir(parents=True, exist_ok=True)
+                ready_root.mkdir(parents=True, exist_ok=True)
             finals = apply_renames(planned, dry_run=args.dry_run)
             renamed_n += sum(1 for *_, r in finals if r)
 
@@ -524,13 +566,12 @@ def main() -> None:
         used_work_ids.add(wid)
         enrich = empty_enrichment(ref.year, ref.year_source)
 
-        dest_dir = ready_root / wid
-        planned = rename_plan([(vp, wid, 0)], dest_dir if args.rename else vp.parent)
+        planned = rename_plan([(vp, wid, 0)], ready_root if args.rename else vp.parent)
         if not args.rename:
             finals = [(src, aid, v, False) for src, _d, aid, v in planned]
         else:
             if not args.dry_run:
-                dest_dir.mkdir(parents=True, exist_ok=True)
+                ready_root.mkdir(parents=True, exist_ok=True)
             finals = apply_renames(planned, dry_run=args.dry_run)
             renamed_n += sum(1 for *_, r in finals if r)
 
@@ -577,13 +618,17 @@ def main() -> None:
         asset_n += 1
         print(f"  · {wid}  videos=1  [filename→ready]")
 
-    # Safety net: alles was noch lose in work/ liegt → ready/
+    # Safety net: Nested ready/{id}/ flach legen + lose work/* → ready/{id}.ext
     work_root = out_root / "work"
     if args.rename:
+        flat_n = flatten_ready_subdirs(ready_root, dry_run=args.dry_run)
+        if flat_n:
+            renamed_n += flat_n
+            print(f"  flatten: {flat_n} Datei(en) aus ready-Unterordnern → flat")
         swept = sweep_loose_media(work_root, ready_root, dry_run=args.dry_run)
         if swept:
             renamed_n += swept
-            print(f"  sweep: {swept} lose Datei(en) aus work/ → ready/")
+            print(f"  sweep: {swept} lose Datei(en) aus work/ → ready/ (flat)")
 
     catalog = {
         "schema": "huemmecke.catalog/v0",
@@ -601,7 +646,7 @@ def main() -> None:
         print(f"\nKatalog: {catalog_path}")
         print(f"  {len(works_out)} Werke, {asset_n} Assets, {renamed_n} umbenannt")
         if args.rename:
-            print(f"  Dateien unter: {ready_root}/{{work_id}}/")
+            print(f"  Dateien flach unter: {ready_root}/{{work_id}}.ext")
 
 
 if __name__ == "__main__":

@@ -118,10 +118,12 @@ def rewrite_member_paths(work: dict, old_id: str, new_id: str) -> None:
             if aid == old_id or aid.startswith(f"{old_id}__"):
                 m["asset_id"] = aid.replace(old_id, new_id, 1)
             if old_id in path:
+                # flat ready/{id}.ext und Legacy ready/{id}/{id}.ext
                 m["path"] = (
-                    path.replace(f"/{old_id}/", f"/{new_id}/")
+                    path.replace(f"/{old_id}/", f"/")
                     .replace(f"/{old_id}.", f"/{new_id}.")
                     .replace(f"/{old_id}__", f"/{new_id}__")
+                    .replace(f"/{old_id}", f"/{new_id}")
                 )
 
 
@@ -133,11 +135,19 @@ def rename_ready_tree(
     dry_run: bool,
     work_root: Path | None = None,
 ) -> list[str]:
+    """Flat layout: work/ready/{id}.ext → work/ready/{new_id}.ext (inkl. __vN)."""
     log: list[str] = []
-    src_dir = ready_root / old_id
-    dst_dir = ready_root / new_id
+    ready_root.mkdir(parents=True, exist_ok=True)
 
-    # Lose Dateien in work/ (nicht ready/) einsammeln — typisch alte .mov-Lage
+    def _move_flat(src: Path, new_name: str) -> None:
+        dest = ready_root / new_name
+        if dry_run:
+            return
+        if dest.exists() and dest.resolve() != src.resolve():
+            raise RuntimeError(f"Ziel existiert bereits: {dest}")
+        shutil.move(str(src), str(dest))
+
+    # 1) work/-Root → ready/ flat
     if work_root and work_root.is_dir():
         for p in sorted(work_root.iterdir()):
             if not p.is_file():
@@ -145,43 +155,36 @@ def rename_ready_tree(
             stem = p.stem
             if stem != old_id and not stem.startswith(f"{old_id}__"):
                 continue
-            dest_dir = dst_dir if not dry_run else ready_root / new_id
             new_name = p.name.replace(old_id, new_id, 1)
-            log.append(f"work/{p.name} → ready/{new_id}/{new_name}")
-            if not dry_run:
-                dest_dir.mkdir(parents=True, exist_ok=True)
-                dest = dest_dir / new_name
-                if dest.exists():
-                    p.unlink()
-                else:
-                    shutil.move(str(p), str(dest))
+            log.append(f"work/{p.name} → ready/{new_name}")
+            _move_flat(p, new_name)
 
-    if not src_dir.is_dir():
-        for p in ready_root.glob(f"{old_id}*"):
-            if p.is_file():
-                new_name = p.name.replace(old_id, new_id, 1)
-                log.append(f"{p.name} → {new_name}")
-                if not dry_run:
-                    dest = ready_root / new_id
-                    dest.mkdir(parents=True, exist_ok=True)
-                    shutil.move(str(p), str(dest / new_name))
-        return log
-    if dst_dir.exists() and dst_dir.resolve() != src_dir.resolve():
-        raise RuntimeError(f"Zielordner existiert bereits: {dst_dir}")
-    log.append(f"dir {old_id}/ → {new_id}/")
-    if dry_run:
+    # 2) Legacy-Unterordner ready/{old_id}/ → flat ready/{new_id}.*
+    src_dir = ready_root / old_id
+    if src_dir.is_dir():
+        log.append(f"flatten dir {old_id}/ → ready/ flat")
         for p in sorted(src_dir.iterdir()):
-            if p.is_file():
-                log.append(f"  {p.name} → {p.name.replace(old_id, new_id, 1)}")
-        return log
-    tmp = ready_root / f".__tmp_{uuid.uuid4().hex[:8]}_{new_id}"
-    src_dir.rename(tmp)
-    tmp.rename(dst_dir)
-    for p in list(dst_dir.iterdir()):
-        if p.is_file() and old_id in p.name:
+            if not p.is_file():
+                continue
             new_name = p.name.replace(old_id, new_id, 1)
-            p.rename(p.with_name(new_name))
-            log.append(f"  → {new_name}")
+            log.append(f"  {old_id}/{p.name} → {new_name}")
+            _move_flat(p, new_name)
+        if not dry_run:
+            try:
+                src_dir.rmdir()
+            except OSError:
+                pass
+
+    # 3) Flat-Dateien ready/{old_id}* → ready/{new_id}*
+    for p in sorted(ready_root.glob(f"{old_id}*")):
+        if not p.is_file():
+            continue
+        new_name = p.name.replace(old_id, new_id, 1)
+        if new_name == p.name:
+            continue
+        log.append(f"{p.name} → {new_name}")
+        _move_flat(p, new_name)
+
     return log
 
 

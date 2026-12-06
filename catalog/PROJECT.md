@@ -20,7 +20,8 @@ Aus chaotisch fotografierten Arbeiten (mit QR und dezentem Entstehungsjahr) werd
 - QR (**T005**) später, sobald Codes auf den Arbeiten sind
 - Offen: Rotation/OCR-Jahr (**T006**), Ableitungen (**T007**), Video Proxy/Keyframes (**T009**)
 - Gruppenfotos: eigene ID; Werke `also_on` → Sheet (**T017** / `docs/multi-work-photos.md`)
-- Reports: `docs/reports/` (u. a. `2026-12-06-video-meta.md`)
+- Ablage **flach**: `work/ready/{id}.ext` (Bilder + MOV), kein Unterordner pro Werk
+- Reports: `docs/reports/` (u. a. `2026-12-06-video-meta.md`, `2026-12-06-flat-ready.md`)
 
 ## Schnellstart Mac Mini
 ```bash

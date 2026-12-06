@@ -33,12 +33,12 @@ for f in paths.py wv.py media_meta.py visual_group.py ingest.py assign_ids.py bu
 done
 chmod +x "$SCRIPTS"/*.py "$SCRIPTS"/*.sh 2>/dev/null || true
 
-# Sanity: Video→ready Fix muss im Sync landen
-if ! grep -q "sweep_loose_media" "$SCRIPTS/build_work_sidecars.py"; then
-  echo "FEHLER: build_work_sidecars.py ohne sweep_loose_media — falscher/alter Stand (ref=$REF)" >&2
+# Sanity: flat ready/ Layout muss im Sync landen
+if ! grep -q "flatten_ready_subdirs" "$SCRIPTS/build_work_sidecars.py"; then
+  echo "FEHLER: build_work_sidecars.py ohne flatten_ready_subdirs — falscher/alter Stand (ref=$REF)" >&2
   exit 1
 fi
-echo "OK: Skripte in $SCRIPTS (Video-sweep vorhanden)"
+echo "OK: Skripte in $SCRIPTS (flat ready/ vorhanden)"
 echo "Danach:"
 echo "  source catalog/config/local-paths.env 2>/dev/null || true"
 echo "  source catalog/.venv/bin/activate 2>/dev/null || true"

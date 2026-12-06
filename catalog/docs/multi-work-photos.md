@@ -15,7 +15,7 @@ Werk A  ──also_on──►  Gruppenfoto G
 Werk B  ──also_on──►  Gruppenfoto G
 Werk C  ──also_on──►  Gruppenfoto G
 
-G hat eigene work_id, eigene Datei unter work/ready/{G}/
+G hat eigene work_id, eigene Datei `work/ready/{G}.ext`
 ```
 
 Die Rückrichtung (`shows_works` am Gruppenfoto) ist **optional / ableitbar** (Werke suchen, die auf `G` zeigen). Primär und kanonisch ist der Pointer **am Werk**.
@@ -36,7 +36,7 @@ Die Rückrichtung (`shows_works` am Gruppenfoto) ist **optional / ableitbar** (W
     "stills": [
       {
         "asset_id": "MH-2022-SHEET01",
-        "path": "work/ready/MH-2022-SHEET01/MH-2022-SHEET01.jpg",
+        "path": "work/ready/MH-2022-SHEET01.jpg",
         "role": "sheet"
       }
     ],
