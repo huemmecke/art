@@ -19,7 +19,14 @@ Pro Asset zwei Dateien neben dem logischen Master:
   },
   "identity": {
     "qr_raw": "MH-2024-WOOL-01",
-    "qr_ok": true
+    "qr_ok": true,
+    "id_source": "qr"
+  },
+  "group": {
+    "group_id": "MH-2024-WOOL-01",
+    "role": "primary",
+    "variant_index": 0,
+    "members": ["MH-2024-WOOL-01", "MH-2024-WOOL-01__v1"]
   },
   "creation_year": {
     "value": 2024,
