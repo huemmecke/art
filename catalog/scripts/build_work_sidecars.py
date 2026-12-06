@@ -6,12 +6,13 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import sys
 import uuid
 from collections import defaultdict
 from pathlib import Path
 
-from paths import CATALOG_ROOT, load_pipeline_config
+from paths import CATALOG_ROOT, data_root, load_pipeline_config
 from wv import WorkRef, parse_legacy_path
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".tif", ".tiff", ".webp"}
@@ -40,15 +41,21 @@ def iter_media(roots: list[Path]) -> list[Path]:
             continue
         for p in sorted(root.rglob("*")):
             if p.is_file() and not p.name.startswith("."):
+                # skip already-written sidecars / manifests
+                parts = set(p.parts)
+                if "sidecars" in parts or "manifests" in parts or "derivatives" in parts:
+                    continue
                 files.append(p)
     return files
 
 
-def asset_id_for(ref: WorkRef, *, role: str) -> str:
+def asset_id_for(ref: WorkRef, *, role: str, variant_index: int = 0) -> str:
     if role == "framed":
         return f"{ref.work_id}__framed"
     if role == "video":
         return f"{ref.work_id}__video" if not ref.work_id.startswith("MH-TL-") else ref.work_id
+    if variant_index > 0:
+        return f"{ref.work_id}__v{variant_index}"
     return ref.work_id
 
 
@@ -202,19 +209,36 @@ def build_parser() -> argparse.ArgumentParser:
         "--source",
         action="append",
         type=Path,
-        help="Quellordner/Datei (mehrfach). Default: Pilot-Inbox + Timelapses",
+        help="Quellordner/Datei (mehrfach). Default: $CATALOG_DATA_ROOT/work oder Pilot-Inbox",
     )
     p.add_argument(
         "--out",
         type=Path,
-        help="Ausgabe-Root (enthält sidecars/). Default: catalog/fixtures",
+        help="Ausgabe-Root (enthält sidecars/). Default: $CATALOG_DATA_ROOT oder catalog/fixtures",
     )
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--config", type=Path)
     return p
 
 
+def catalog_data_available(config: dict) -> Path | None:
+    if os.environ.get("CATALOG_DATA_ROOT"):
+        return data_root(config)
+    # local-paths.env oft gesourced → data_root liest Env; sonst cfg
+    root = data_root(config)
+    if (root / "work").exists() or (root / "inbox").exists():
+        return root
+    return None
+
+
 def default_sources(repo: Path, config: dict) -> list[Path]:
+    data = catalog_data_available(config)
+    if data is not None:
+        for sub in ("work", "inbox"):
+            p = data / sub
+            if p.exists():
+                return [p]
+        return [data]
     pilot = config.get("pilot_inbox") or "uploads/huemmecke-art/inbox"
     paths = [repo / pilot]
     uploads = repo / "uploads"
@@ -222,6 +246,13 @@ def default_sources(repo: Path, config: dict) -> list[Path]:
         paths.extend(sorted(uploads.glob("*.mp4")))
         paths.extend(sorted(uploads.glob("*.mov")))
     return paths
+
+
+def default_out(config: dict) -> Path:
+    data = catalog_data_available(config)
+    if data is not None:
+        return data
+    return (CATALOG_ROOT / "fixtures").resolve()
 
 
 def main() -> None:
@@ -235,7 +266,7 @@ def main() -> None:
     out_root = (
         args.out.expanduser().resolve()
         if args.out
-        else (CATALOG_ROOT / "fixtures").resolve()
+        else default_out(config)
     )
     sidecars_dir = out_root / "sidecars"
     works_dir = sidecars_dir / "works"
@@ -286,15 +317,43 @@ def main() -> None:
                 canonical = r
                 break
 
+        # Varianten-Indizes eindeutig machen (0 = primary)
+        finalized: list[tuple[Path, WorkRef, str, int, str]] = []
+        used: set[int] = set()
+        auto_v = 1
+        primary_picked = False
+        items_sorted = sorted(
+            items, key=lambda t: (t[1].variant_index, t[0].name)
+        )
+        for path, ref, role in items_sorted:
+            if role != "still":
+                finalized.append((path, ref, role, 0, asset_id_for(ref, role=role)))
+                continue
+            v = ref.variant_index
+            if not primary_picked and v == 0:
+                primary_picked = True
+                v_idx = 0
+            elif v > 0 and v not in used:
+                v_idx = v
+                used.add(v_idx)
+            else:
+                while auto_v in used or auto_v == 0:
+                    auto_v += 1
+                v_idx = auto_v
+                used.add(v_idx)
+                auto_v += 1
+            aid = asset_id_for(ref, role=role, variant_index=v_idx)
+            finalized.append((path, ref, role, v_idx, aid))
+
         member_lists: dict[str, list[dict]] = defaultdict(list)
-        for path, ref, role in items:
-            aid = asset_id_for(ref, role=role)
+        for path, ref, role, v_idx, aid in finalized:
             member_lists[role].append(
                 {
                     "asset_id": aid,
                     "path": rel_to_repo(path, repo),
                     "legacy_name": path.name,
                     "role": role,
+                    "variant_index": v_idx,
                 }
             )
 
@@ -318,8 +377,7 @@ def main() -> None:
         if not args.dry_run:
             write_json(works_dir / f"{work_id}.json", work_payload)
 
-        for path, ref, role in items:
-            aid = asset_id_for(ref, role=role)
+        for path, ref, role, _v_idx, aid in finalized:
             media_type = "video" if role == "video" else "image"
             payload = build_asset_sidecar(
                 asset_id=aid,

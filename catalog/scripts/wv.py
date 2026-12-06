@@ -26,6 +26,12 @@ TL_RE = re.compile(
     re.IGNORECASE,
 )
 PORTRAIT_RE = re.compile(r"^M?huemmecke_portrait$", re.IGNORECASE)
+# Kamera: IMG_0659 / IMG_0659 (2) / IMG_0659__v2
+VARIANT_RE = re.compile(
+    r"^(?P<base>.+?)(?:\s*\((?P<paren>\d+)\)|__(?P<suf>v?\d+))$",
+    re.IGNORECASE,
+)
+CAMERA_RE = re.compile(r"^(IMG|DSC|_DSC|DCIM)[_-]?\d+", re.IGNORECASE)
 
 TITLE_NR_RE = re.compile(r"^(?P<title>.+?)(?P<nr>\d{1,3})$")
 
@@ -41,6 +47,7 @@ class WorkRef:
     title: str
     year_source: str | None  # filename | None
     framed: bool = False
+    variant_index: int = 0
     legacy_stem: str = ""
     parse_ok: bool = True
     notes: str = ""
@@ -94,11 +101,44 @@ def build_work_id(
     return "-".join(parts)
 
 
+def _strip_variant(stem: str) -> tuple[str, int]:
+    m = VARIANT_RE.match(stem)
+    if not m:
+        return stem, 0
+    raw = m.group("paren") or m.group("suf") or "0"
+    raw = raw.lstrip("vV")
+    try:
+        idx = int(raw)
+    except ValueError:
+        idx = 0
+    return m.group("base").strip(), max(idx, 0)
+
+
 def parse_legacy_stem(stem: str) -> WorkRef:
     """Parse a filename stem (no extension) into a WorkRef."""
     raw = stem.strip()
     framed = raw.lower().endswith("_framed")
     base = raw[: -len("_framed")] if framed else raw
+    base, variant_index = _strip_variant(base)
+
+    # Kamera-Roll vor Legacy-Artcards (IMG_0659 …)
+    if CAMERA_RE.match(base):
+        work_id = re.sub(r"[^A-Za-z0-9._-]+", "-", base).strip("-._")
+        return WorkRef(
+            work_id=work_id,
+            year=None,
+            work_group="CAM",
+            volume=None,
+            slug=_slugify(base),
+            number=None,
+            title=work_id,
+            year_source=None,
+            framed=framed,
+            variant_index=variant_index,
+            legacy_stem=raw,
+            parse_ok=True,
+            notes="Kamera-Batch — Jahr/Technik/WV-Rename nachpflegen",
+        )
 
     m = ARTC_RE.match(base if not framed else raw)
     if not m:
@@ -123,6 +163,7 @@ def parse_legacy_stem(stem: str) -> WorkRef:
             title=_title_case(slug),
             year_source="filename",
             framed=framed,
+            variant_index=variant_index,
             legacy_stem=raw,
         )
 
@@ -144,6 +185,7 @@ def parse_legacy_stem(stem: str) -> WorkRef:
             title=_title_case(slug),
             year_source=None,
             framed=framed,
+            variant_index=variant_index,
             legacy_stem=raw,
             notes="creation_year fehlt im Dateinamen — Sidecar nachpflegen",
         )
@@ -168,6 +210,7 @@ def parse_legacy_stem(stem: str) -> WorkRef:
             title=_title_case(slug),
             year_source="filename",
             framed=framed,
+            variant_index=variant_index,
             legacy_stem=raw,
             notes=note,
         )
@@ -217,6 +260,7 @@ def parse_legacy_stem(stem: str) -> WorkRef:
         title=_title_case(slug),
         year_source=None,
         framed=framed,
+        variant_index=variant_index,
         legacy_stem=raw,
         parse_ok=False,
         notes="unbekanntes Namensschema — Review",
