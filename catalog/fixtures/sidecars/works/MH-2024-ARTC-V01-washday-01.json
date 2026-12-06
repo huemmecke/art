@@ -1,0 +1,45 @@
+{
+  "schema": "huemmecke.catalog.work/v0",
+  "work_id": "MH-2024-ARTC-V01-washday-01",
+  "catalog": {
+    "title": "Washday",
+    "work_group": "ARTC",
+    "series": "Vol01",
+    "slug": "washday",
+    "number": "01",
+    "technique": null,
+    "description": "",
+    "keywords": [],
+    "language": "de"
+  },
+  "creation_year": {
+    "value": 2024,
+    "source": "filename",
+    "confidence": 0.9,
+    "needs_review": false
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
+  },
+  "members": {
+    "stills": [
+      {
+        "asset_id": "MH-2024-ARTC-V01-washday-01",
+        "path": "uploads/huemmecke-art/inbox/MH_artcards-scan_2024_Vol01_washday01.jpg",
+        "legacy_name": "MH_artcards-scan_2024_Vol01_washday01.jpg",
+        "role": "still"
+      }
+    ],
+    "framed": [],
+    "videos": []
+  },
+  "enrichment": {
+    "year_needs_review": false,
+    "technique_needs_review": true,
+    "link_videos_needs_review": false,
+    "notes": ""
+  },
+  "updated_at": "2026-12-06T09:38:53"
+}

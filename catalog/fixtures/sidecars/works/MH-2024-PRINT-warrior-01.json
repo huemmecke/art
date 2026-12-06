@@ -1,0 +1,45 @@
+{
+  "schema": "huemmecke.catalog.work/v0",
+  "work_id": "MH-2024-PRINT-warrior-01",
+  "catalog": {
+    "title": "Warrior",
+    "work_group": "PRINT",
+    "series": null,
+    "slug": "warrior",
+    "number": "01",
+    "technique": null,
+    "description": "",
+    "keywords": [],
+    "language": "de"
+  },
+  "creation_year": {
+    "value": 2024,
+    "source": "filename",
+    "confidence": 0.9,
+    "needs_review": false
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
+  },
+  "members": {
+    "stills": [
+      {
+        "asset_id": "MH-2024-PRINT-warrior-01",
+        "path": "uploads/huemmecke-art/inbox/ART_MH_2024_warrior_01a.jpg",
+        "legacy_name": "ART_MH_2024_warrior_01a.jpg",
+        "role": "still"
+      }
+    ],
+    "framed": [],
+    "videos": []
+  },
+  "enrichment": {
+    "year_needs_review": false,
+    "technique_needs_review": true,
+    "link_videos_needs_review": false,
+    "notes": "variant_letter=a"
+  },
+  "updated_at": "2026-12-06T09:38:53"
+}

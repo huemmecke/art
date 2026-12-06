@@ -1,0 +1,52 @@
+{
+  "schema": "huemmecke.catalog.work/v0",
+  "work_id": "MH-2024-ARTC-V03-silentfish",
+  "catalog": {
+    "title": "Silentfish",
+    "work_group": "ARTC",
+    "series": "Vol03",
+    "slug": "silentfish",
+    "number": null,
+    "technique": null,
+    "description": "",
+    "keywords": [],
+    "language": "de"
+  },
+  "creation_year": {
+    "value": 2024,
+    "source": "filename",
+    "confidence": 0.9,
+    "needs_review": false
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
+  },
+  "members": {
+    "stills": [
+      {
+        "asset_id": "MH-2024-ARTC-V03-silentfish",
+        "path": "uploads/huemmecke-art/inbox/MH_artcards-scan_2024_Vol03_silentfish.jpg",
+        "legacy_name": "MH_artcards-scan_2024_Vol03_silentfish.jpg",
+        "role": "still"
+      }
+    ],
+    "framed": [
+      {
+        "asset_id": "MH-2024-ARTC-V03-silentfish__framed",
+        "path": "uploads/huemmecke-art/inbox/framed/MH_artcards-scan_2024_Vol03_silentfish_framed.png",
+        "legacy_name": "MH_artcards-scan_2024_Vol03_silentfish_framed.png",
+        "role": "framed"
+      }
+    ],
+    "videos": []
+  },
+  "enrichment": {
+    "year_needs_review": false,
+    "technique_needs_review": true,
+    "link_videos_needs_review": false,
+    "notes": ""
+  },
+  "updated_at": "2026-12-06T09:38:53"
+}

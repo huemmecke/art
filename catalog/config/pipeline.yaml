@@ -1,0 +1,76 @@
+# Defaults für die lokale Katalog-Pipeline (Mac Mini)
+
+data_root: ~/CatalogData   # außerhalb von git empfohlen
+pilot_inbox: uploads/huemmecke-art/inbox
+
+# Künstler-Namensraum: IDs sind unique pro Präfix (nie ohne, nie geteilt)
+identity:
+  artist_prefix: MH
+  uid_length: 8
+  # Auto: MH-{year}-{uid}  |  kanonisch später: MH-{year}-{WG}-…
+
+ingest:
+  image_exts: [jpg, jpeg, png, heic, heif, tif, tiff, raw, dng, cr2, nef]
+  video_exts: [mp4, mov, m4v]
+  collide: rename  # rename | skip | error
+
+qr:
+  # Erstmal optional: Testfotos ohne QR → assign_ids.py --from-filename
+  required: false
+  quarantine_on_fail: true
+  fallback: filename
+
+# Werk-Gruppen: Dateiname + Geometrie (ORB/Homographie) / sehr strenges Crop-Template
+# Kein Histogramm-Merge. Lockeres Crop (~0.88) fusioniert Kraftkarton-Fremdwerke.
+grouping:
+  visual:
+    enabled: true
+    min_score: 0.70
+    max_side: 900
+    orb_features: 1600
+    min_good_matches: 35
+    min_inliers: 18
+    min_inlier_ratio: 0.30
+    hist_gate: 0.40
+    crop_min_score: 0.94
+    crop_min_edge: 0.80
+    crop_min_texture: 18.0
+    crop_min_peak_z: 5.5
+
+ocr_year:
+  enabled: true
+  min_confidence: 0.75
+  year_min: 1980
+  year_max: 2100
+
+vision:
+  provider: mlx
+  # 3B ist auf 32 GB stabiler; 7B optional via CATALOG_VLM_REPO=…-7B-Instruct-4bit
+  model: Qwen2.5-VL-3B
+  repo: mlx-community/Qwen2.5-VL-3B-Instruct-4bit
+  model_root: ~/CatalogModels
+  preview_max_side: 1024
+  max_tokens: 220
+  language: de
+  # true = schon befüllte description+keywords nicht überschreiben
+  skip_if_filled: true
+
+derivatives:
+  highres:
+    format: jpg
+    quality: 95
+    max_side: null  # full after orientation
+  web:
+    format: webp
+    quality: 82
+    max_side: 2048
+  thumb:
+    format: jpg
+    quality: 80
+    max_side: 400
+
+video:
+  proxy:
+    video_bitrate: 2500k
+    max_side: 1280
+  keyframe_every_sec: 5

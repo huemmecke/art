@@ -1,0 +1,2 @@
+# Nur Board-CLI. Volle Mac-Pipeline: requirements-mac.txt
+PyYAML>=6.0.1
