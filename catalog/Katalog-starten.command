@@ -1,0 +1,54 @@
+#!/bin/bash
+# Doppelklick in Finder → Terminal öffnet sich und startet Ingest + Katalog.
+set -euo pipefail
+
+cd "$(dirname "$0")"
+CATALOG_DIR="$(pwd)"
+PROJECT="$(cd .. && pwd)"
+
+clear
+echo "════════════════════════════════════════"
+echo "  Werkarchiv — Katalog starten"
+echo "════════════════════════════════════════"
+echo "Projekt: $PROJECT"
+echo
+
+# shellcheck disable=SC1091
+if [[ -f "$CATALOG_DIR/config/local-paths.env" ]]; then
+  source "$CATALOG_DIR/config/local-paths.env"
+else
+  echo "Hinweis: local-paths.env fehlt — nutze Defaults."
+  export CATALOG_DATA_ROOT="${CATALOG_DATA_ROOT:-$HOME/CatalogData/werkarchiv}"
+fi
+
+# shellcheck disable=SC1091
+if [[ -f "$CATALOG_DIR/.venv/bin/activate" ]]; then
+  source "$CATALOG_DIR/.venv/bin/activate"
+else
+  echo "FEHLER: catalog/.venv nicht gefunden."
+  echo "Zuerst bootstrap/install ausführen."
+  echo
+  read -r -p "Fenster schließen mit Enter…"
+  exit 1
+fi
+
+echo "Daten:   $CATALOG_DATA_ROOT"
+echo
+mkdir -p "$CATALOG_DATA_ROOT"/{inbox,work}
+
+cd "$PROJECT"
+echo "→ ingest.py"
+python catalog/scripts/ingest.py
+echo
+echo "→ build_work_sidecars.py"
+python catalog/scripts/build_work_sidecars.py
+echo
+echo "════════════════════════════════════════"
+echo "  Fertig"
+if [[ -f "$CATALOG_DATA_ROOT/catalog.json" ]]; then
+  python -c "import json; d=json.load(open('$CATALOG_DATA_ROOT/catalog.json')); print(f\"  {d.get('work_count')} Werke, {d.get('asset_count')} Assets\")"
+  echo "  $CATALOG_DATA_ROOT/catalog.json"
+fi
+echo "════════════════════════════════════════"
+echo
+read -r -p "Fenster schließen mit Enter…"
