@@ -120,10 +120,16 @@ def write_draft_sidecar(
             "variant_index": variant,
             "members": members,
         },
+        "work_id": group_id,
         "creation_year": {
             "value": None,
             "source": None,
             "confidence": None,
+            "needs_review": True,
+        },
+        "technique": {
+            "value": None,
+            "source": None,
             "needs_review": True,
         },
         "orientation": {"applied_degrees": 0, "exif_orientation": None},
@@ -131,6 +137,7 @@ def write_draft_sidecar(
             "title": None,
             "description": "",
             "keywords": [],
+            "work_group": None,
             "series": group_id,
             "language": "de",
         },
@@ -139,11 +146,17 @@ def write_draft_sidecar(
             "highres": None,
             "web": None,
             "thumb": None,
+            "framed": None,
         },
         "models": {"vision": None, "ocr": None, "processed_at": None},
         "review": {
-            "flags": ["id_from_filename", "grouped_by_filename"],
-            "notes": "ID/Gruppe aus Dateiname; QR später optional",
+            "flags": [
+                "id_from_filename",
+                "grouped_by_filename",
+                "year_needs_review",
+                "technique_needs_review",
+            ],
+            "notes": "ID/Gruppe aus Dateiname; Jahr/Technik im Sidecar nachpflegen",
         },
     }
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

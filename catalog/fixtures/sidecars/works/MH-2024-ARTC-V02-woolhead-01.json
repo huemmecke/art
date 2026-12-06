@@ -1,0 +1,52 @@
+{
+  "schema": "huemmecke.catalog.work/v0",
+  "work_id": "MH-2024-ARTC-V02-woolhead-01",
+  "catalog": {
+    "title": "Woolhead",
+    "work_group": "ARTC",
+    "series": "Vol02",
+    "slug": "woolhead",
+    "number": "01",
+    "technique": null,
+    "description": "",
+    "keywords": [],
+    "language": "de"
+  },
+  "creation_year": {
+    "value": 2024,
+    "source": "filename",
+    "confidence": 0.9,
+    "needs_review": false
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
+  },
+  "members": {
+    "stills": [
+      {
+        "asset_id": "MH-2024-ARTC-V02-woolhead-01",
+        "path": "uploads/huemmecke-art/inbox/MH_artcards-scan_2024_Vol02_woolhead01.jpg",
+        "legacy_name": "MH_artcards-scan_2024_Vol02_woolhead01.jpg",
+        "role": "still"
+      }
+    ],
+    "framed": [
+      {
+        "asset_id": "MH-2024-ARTC-V02-woolhead-01__framed",
+        "path": "uploads/huemmecke-art/inbox/framed/MH_artcards-scan_2024_Vol02_woolhead01_framed.png",
+        "legacy_name": "MH_artcards-scan_2024_Vol02_woolhead01_framed.png",
+        "role": "framed"
+      }
+    ],
+    "videos": []
+  },
+  "enrichment": {
+    "year_needs_review": false,
+    "technique_needs_review": true,
+    "link_videos_needs_review": false,
+    "notes": ""
+  },
+  "updated_at": "2026-12-06T09:38:53"
+}

@@ -1,0 +1,71 @@
+{
+  "schema": "huemmecke.catalog.sidecar/v0",
+  "asset_id": "MH-2024-ARTC-V03-elegance__framed",
+  "work_id": "MH-2024-ARTC-V03-elegance",
+  "media_type": "image",
+  "source": {
+    "original_path": "uploads/huemmecke-art/inbox/framed/MH_artcards-scan_2024_Vol03_elegance_framed.png",
+    "legacy_name": "MH_artcards-scan_2024_Vol03_elegance_framed.png",
+    "captured_at": null,
+    "ingested_at": "2026-12-06T09:38:53"
+  },
+  "identity": {
+    "qr_raw": null,
+    "qr_ok": false,
+    "id_source": "legacy_filename"
+  },
+  "work": {
+    "work_id": "MH-2024-ARTC-V03-elegance",
+    "role": "framed",
+    "members": {
+      "stills": [
+        "MH-2024-ARTC-V03-elegance"
+      ],
+      "framed": [
+        "MH-2024-ARTC-V03-elegance__framed"
+      ],
+      "videos": []
+    }
+  },
+  "creation_year": {
+    "value": 2024,
+    "source": "filename",
+    "confidence": 0.9,
+    "needs_review": false
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
+  },
+  "orientation": {
+    "applied_degrees": 0,
+    "exif_orientation": null
+  },
+  "catalog": {
+    "title": "Elegance",
+    "description": "",
+    "keywords": [],
+    "work_group": "ARTC",
+    "series": "Vol03",
+    "language": "de"
+  },
+  "derivatives": {
+    "master": null,
+    "highres": null,
+    "web": null,
+    "thumb": null,
+    "framed": "uploads/huemmecke-art/inbox/framed/MH_artcards-scan_2024_Vol03_elegance_framed.png"
+  },
+  "models": {
+    "vision": null,
+    "ocr": null,
+    "processed_at": null
+  },
+  "review": {
+    "flags": [
+      "technique_needs_review"
+    ],
+    "notes": ""
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "schema": "huemmecke.catalog.work/v0",
+  "work_id": "MH-2024-ARTC-V07-smoking-wool",
+  "catalog": {
+    "title": "Smoking Wool",
+    "work_group": "ARTC",
+    "series": "Vol07",
+    "slug": "smoking-wool",
+    "number": null,
+    "technique": null,
+    "description": "",
+    "keywords": [],
+    "language": "de"
+  },
+  "creation_year": {
+    "value": 2024,
+    "source": "filename",
+    "confidence": 0.9,
+    "needs_review": false
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
+  },
+  "members": {
+    "stills": [
+      {
+        "asset_id": "MH-2024-ARTC-V07-smoking-wool",
+        "path": "uploads/huemmecke-art/inbox/MH_artcards-scan_2024_Vol07_smoking-wool.jpg",
+        "legacy_name": "MH_artcards-scan_2024_Vol07_smoking-wool.jpg",
+        "role": "still"
+      }
+    ],
+    "framed": [
+      {
+        "asset_id": "MH-2024-ARTC-V07-smoking-wool__framed",
+        "path": "uploads/huemmecke-art/inbox/framed/MH_artcards-scan_2024_Vol07_smoking-wool_framed.png",
+        "legacy_name": "MH_artcards-scan_2024_Vol07_smoking-wool_framed.png",
+        "role": "framed"
+      }
+    ],
+    "videos": []
+  },
+  "enrichment": {
+    "year_needs_review": false,
+    "technique_needs_review": true,
+    "link_videos_needs_review": false,
+    "notes": ""
+  },
+  "updated_at": "2026-12-06T09:38:53"
+}

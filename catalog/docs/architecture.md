@@ -54,6 +54,7 @@ Siehe `docs/naming.md`.
 3. Ohne QR: Interim-Gruppierung (`IMG_…`), danach Rename auf WV-ID
 4. Dateinamen/Ableitungen immer von der WV-ID abgeleitet
 5. Varianten derselben Arbeit: `{WV-ID}__vN`
+6. Jahr, Technik, Video-Links: nur im Work-/Asset-Sidecar (`build_work_sidecars.py`)
 
 ## Mac Mini Constraints
 - 32 GB Unified Memory → Qwen2.5-VL 7B quantisiert via MLX

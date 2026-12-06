@@ -1,0 +1,45 @@
+{
+  "schema": "huemmecke.catalog.work/v0",
+  "work_id": "MH-MISC-portrait",
+  "catalog": {
+    "title": "Portrait",
+    "work_group": "MISC",
+    "series": null,
+    "slug": "portrait",
+    "number": null,
+    "technique": null,
+    "description": "",
+    "keywords": [],
+    "language": "de"
+  },
+  "creation_year": {
+    "value": null,
+    "source": null,
+    "confidence": null,
+    "needs_review": true
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
+  },
+  "members": {
+    "stills": [
+      {
+        "asset_id": "MH-MISC-portrait",
+        "path": "uploads/huemmecke-art/inbox/Mhuemmecke_portrait.jpg",
+        "legacy_name": "Mhuemmecke_portrait.jpg",
+        "role": "still"
+      }
+    ],
+    "framed": [],
+    "videos": []
+  },
+  "enrichment": {
+    "year_needs_review": true,
+    "technique_needs_review": true,
+    "link_videos_needs_review": false,
+    "notes": "Porträt, kein Werkkatalog-Eintrag"
+  },
+  "updated_at": "2026-12-06T09:38:53"
+}

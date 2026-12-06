@@ -126,7 +126,16 @@ Mit QR später: QR enthält exakt die WV-ID → Schritt 2 entfällt.
 | `catalog.work_group` | `ARTC` | Werkgruppe |
 | `source.legacy_name` | `MH_artcards-scan_2024_Vol02_woolhead01.jpg` | Rückverweis |
 
-## 6. Regeln (kurz)
+## 6. Datum / Technik → Sidecar, nicht Dateiname
+
+Entstehungsjahr, Technik, Beschreibung und Video-Zuordnung gehören ins **Work-Sidecar**  
+(`sidecars/works/{work_id}.json`) und können nachträglich gesetzt werden — ohne Rename.
+
+Still + Framed (+ später Timelapse) hängen über `members` am selben `work_id`.
+
+Siehe `sidecar-spec.md` und `python catalog/scripts/build_work_sidecars.py`.
+
+## 7. Regeln (kurz)
 
 1. Ein Werk = eine WV-ID  
 2. Artcards: **Volumen bleibt Teil der ID** (`V01` …)  
@@ -134,3 +143,4 @@ Mit QR später: QR enthält exakt die WV-ID → Schritt 2 entfällt.
 4. Mehrere Aufnahmen derselben Arbeit = `__vN`, gleiche Gruppe  
 5. Keine `IMG_…` in `masters/` / Website-Exports  
 6. Legacy-Namen bleiben als `source.legacy_name` erhalten  
+7. Jahr/Technik nachpflegen nur im Sidecar  

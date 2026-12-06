@@ -1,45 +1,112 @@
 # Sidecar-Spec
 
-Pro Asset zwei Dateien neben dem logischen Master:
+Metadaten leben in Sidecars — nicht im Dateinamen.  
+Entstehungsjahr, Technik, Beschreibung und die Verknüpfung Still/Framed/Video werden hier nachgepflegt.
 
-- `{asset_id}.json` — canonical für Pipeline/Scripts
-- `{asset_id}.xmp` — für Foto-Apps / Archiv
+## Dateien
 
-## JSON-Schema (v0)
+| Datei | Rolle |
+|---|---|
+| `sidecars/{asset_id}.json` | eine Mediendatei (Foto, Framed, Video) |
+| `sidecars/works/{work_id}.json` | **ein Werk** inkl. aller zugehörigen Medien |
+| `sidecars/works/_index.json` | Übersicht aller Werke |
+| `{asset_id}.xmp` | optional für Foto-Apps |
+
+`work_id` = Werkverzeichnis-ID (siehe `naming.md`).  
+Asset-IDs: `{work_id}`, `{work_id}__framed`, `{work_id}__vN`, Timelapse `{work_id}`.
+
+## Work-Sidecar (`huemmecke.catalog.work/v0`)
+
+```json
+{
+  "schema": "huemmecke.catalog.work/v0",
+  "work_id": "MH-2024-ARTC-V02-woolhead-01",
+  "catalog": {
+    "title": "Woolhead",
+    "work_group": "ARTC",
+    "series": "Vol02",
+    "slug": "woolhead",
+    "number": "01",
+    "technique": null,
+    "description": "",
+    "keywords": [],
+    "language": "de"
+  },
+  "creation_year": {
+    "value": 2024,
+    "source": "filename",
+    "confidence": 0.9,
+    "needs_review": false
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
+  },
+  "members": {
+    "stills": [
+      {"asset_id": "MH-2024-ARTC-V02-woolhead-01", "path": "…", "role": "still"}
+    ],
+    "framed": [
+      {"asset_id": "MH-2024-ARTC-V02-woolhead-01__framed", "path": "…", "role": "framed"}
+    ],
+    "videos": []
+  },
+  "enrichment": {
+    "year_needs_review": false,
+    "technique_needs_review": true,
+    "link_videos_needs_review": false,
+    "notes": ""
+  },
+  "updated_at": "2026-12-06T10:00:00+01:00"
+}
+```
+
+## Asset-Sidecar (`huemmecke.catalog.sidecar/v0`)
 
 ```json
 {
   "schema": "huemmecke.catalog.sidecar/v0",
   "asset_id": "MH-2024-ARTC-V02-woolhead-01",
+  "work_id": "MH-2024-ARTC-V02-woolhead-01",
   "media_type": "image",
   "source": {
-    "original_path": "inbox/example.jpg",
+    "original_path": "uploads/huemmecke-art/inbox/MH_artcards-scan_2024_Vol02_woolhead01.jpg",
+    "legacy_name": "MH_artcards-scan_2024_Vol02_woolhead01.jpg",
     "captured_at": null,
-    "ingested_at": "2026-12-05T20:00:00+01:00"
+    "ingested_at": "2026-12-06T10:00:00+01:00"
   },
   "identity": {
-    "qr_raw": "MH-2024-ARTC-V02-woolhead-01",
-    "qr_ok": true,
-    "id_source": "qr"
+    "qr_raw": null,
+    "qr_ok": false,
+    "id_source": "legacy_filename"
   },
-  "group": {
-    "group_id": "MH-2024-ARTC-V02-woolhead-01",
-    "role": "primary",
-    "variant_index": 0,
-    "members": ["MH-2024-ARTC-V02-woolhead-01", "MH-2024-ARTC-V02-woolhead-01__v1"]
+  "work": {
+    "work_id": "MH-2024-ARTC-V02-woolhead-01",
+    "role": "still",
+    "members": {
+      "stills": ["MH-2024-ARTC-V02-woolhead-01"],
+      "framed": ["MH-2024-ARTC-V02-woolhead-01__framed"],
+      "videos": []
+    }
   },
   "creation_year": {
     "value": 2024,
-    "source": "ocr",
-    "confidence": 0.86,
+    "source": "filename",
+    "confidence": 0.9,
     "needs_review": false
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
   },
   "orientation": {
     "applied_degrees": 0,
-    "exif_orientation": 1
+    "exif_orientation": null
   },
   "catalog": {
-    "title": null,
+    "title": "Woolhead",
     "description": "",
     "keywords": [],
     "work_group": "ARTC",
@@ -47,43 +114,56 @@ Pro Asset zwei Dateien neben dem logischen Master:
     "language": "de"
   },
   "derivatives": {
-    "master": "masters/MH-2024-ARTC-V02-woolhead-01.jpg",
-    "highres": "derivatives/highres/MH-2024-ARTC-V02-woolhead-01.jpg",
-    "web": "derivatives/web/MH-2024-ARTC-V02-woolhead-01.webp",
-    "thumb": "derivatives/thumb/MH-2024-ARTC-V02-woolhead-01.jpg"
+    "master": null,
+    "highres": null,
+    "web": null,
+    "thumb": null,
+    "framed": null
   },
   "models": {
-    "vision": "Qwen2.5-VL-7B-MLX",
-    "ocr": "easyocr|vision-kit",
+    "vision": null,
+    "ocr": null,
     "processed_at": null
   },
   "review": {
-    "flags": [],
+    "flags": ["technique_needs_review"],
     "notes": ""
   }
 }
 ```
 
+## Nachpflegen (ohne Rename)
+
+| Feld | Initial | Später |
+|---|---|---|
+| `creation_year` | aus Dateiname wenn möglich, sonst `needs_review` | OCR / Review |
+| `technique` | immer `null` + Flag | manuell / Vision |
+| `catalog.description` / `keywords` | leer | Vision |
+| `members.videos` | leer / unlinked TL | manuell Werk zuordnen |
+
+Dateinamen bleiben die WV-ID. Datum und Technik ändern nur das Sidecar.
+
 ## Pflichtfelder v0
-`schema`, `asset_id`, `media_type`, `identity.qr_ok`, `catalog.description`, `catalog.keywords`, `derivatives`, `models.processed_at`
+`schema`, `asset_id` bzw. `work_id`, `media_type` (Assets), `creation_year`, `technique`, `catalog`, `members` (Works)
 
 ## Video-Zusatz
-Bei `media_type: "video"` zusätzlich:
+Bei `media_type: "video"`:
 
 ```json
 {
   "video": {
-    "duration_sec": 0,
-    "proxy": "derivatives/proxy/ID.mp4",
-    "poster": "derivatives/poster/ID.jpg",
-    "keyframes": ["derivatives/keyframes/ID_0001.jpg"]
+    "duration_sec": null,
+    "proxy": null,
+    "poster": null,
+    "keyframes": [],
+    "linked_work_id": null
   }
 }
 ```
 
 ## Review-Flags
-- `qr_missing`
-- `qr_ambiguous`
-- `year_uncertain`
-- `blurry`
-- `vision_failed`
+- `year_needs_review`
+- `technique_needs_review`
+- `parse_uncertain`
+- `qr_missing` / `qr_ambiguous`
+- `blurry` / `vision_failed`

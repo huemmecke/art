@@ -6,6 +6,8 @@ Persönliche Pipeline für Fotos und Timelapses auf dem Mac Mini.
 - **Plan:** [docs/plan.md](docs/plan.md)
 - **Architektur:** [docs/architecture.md](docs/architecture.md)
 - **Sidecars:** [docs/sidecar-spec.md](docs/sidecar-spec.md)
+- **Werk-Sidecars:** [docs/work-sidecars.md](docs/work-sidecars.md)
+- **Naming / WV:** [docs/naming.md](docs/naming.md)
 - **Board:** [docs/board.md](docs/board.md)
 - **Kickoff-Report:** [docs/reports/2026-12-05-kickoff.md](docs/reports/2026-12-05-kickoff.md)
 
@@ -26,6 +28,13 @@ python catalog/scripts/ingest.py
 python catalog/scripts/assign_ids.py    # ID aus Dateiname → work/ready/
 ```
 Details: [docs/ingest.md](docs/ingest.md), [docs/assign-ids.md](docs/assign-ids.md)
+
+## Werk-Sidecars (Pilot-Testbilder)
+```bash
+python catalog/scripts/build_work_sidecars.py
+# → catalog/fixtures/sidecars/works/ + Asset-JSONs
+```
+Still + Framed gruppiert; Jahr/Technik nachpflegbar im Sidecar.
 
 ## Nur Board (ohne Vision)
 ```bash
