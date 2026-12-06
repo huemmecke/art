@@ -18,7 +18,12 @@ CAMERA_ID_RE = re.compile(r"^(IMG|DSC|_DSC|DCIM)[_-]?\d+", re.I)
 TEMP_ID_RE = re.compile(r"^MH-TEMP-", re.I)
 GOOD_TEMP_RE = re.compile(r"^MH-TEMP-(artc|print|misc)-[a-z0-9-]{3,}", re.I)
 PROMPT_ECHO_RE = re.compile(
-    r"1-2 deutsche|Saetze zu Motiv|Sätze zu Motiv|stichwort1|Motiv Material Stil",
+    r"1-2 deutsche|Saetze zu Motiv|Sätze zu Motiv|stichwort\d*|Motiv Material Stil|"
+    r"Zwei saubere deutsche|Kurzer Werktitel|^motiv$|^technik$|^stil$",
+    re.I,
+)
+BAD_TOKEN_RE = re.compile(
+    r"^(stichwort\d*|keyword\d*|motiv|technik|stil|a|b|c|d|e|null|none)$",
     re.I,
 )
 UMLAUT = str.maketrans(
@@ -98,30 +103,49 @@ def looks_like_echo(desc: str) -> bool:
     return bool(PROMPT_ECHO_RE.search(desc or ""))
 
 
-def propose_title(work: dict) -> str | None:
-    cat = work.get("catalog") or {}
-    title = (cat.get("title") or "").strip()
-    wid = work.get("work_id") or ""
-    if title and title != wid and not CAMERA_ID_RE.match(title) and not looks_like_echo(title):
-        if not title.startswith("MH-"):
-            return title
-    kws = [str(k) for k in (cat.get("keywords") or []) if str(k).strip()]
-    kws = [k for k in kws if k.lower() not in STOP and len(k) > 2][:4]
-    if kws:
-        return " ".join(kws)
-    desc = (cat.get("description") or "").strip()
+def clean_keywords(raw: list | None) -> list[str]:
+    out: list[str] = []
+    for k in raw or []:
+        k = str(k).strip()
+        if len(k) < 3 or k.lower() in STOP or BAD_TOKEN_RE.match(k) or looks_like_echo(k):
+            continue
+        out.append(k)
+    return out
+
+
+def title_from_description(desc: str) -> str | None:
     if looks_like_echo(desc) or len(desc) < 12:
         return None
-    # erste sinnvolle Wörter aus dem ersten Satz
     sentence = re.split(r"[.!?]", desc)[0]
     words = [
         w
         for w in re.findall(r"[A-Za-zÄÖÜäöüß0-9-]+", sentence)
-        if w.lower() not in STOP and len(w) > 2
+        if w.lower() not in STOP and len(w) > 2 and not BAD_TOKEN_RE.match(w)
     ]
     if len(words) >= 2:
         return " ".join(words[:4])
     return None
+
+
+def propose_title(work: dict) -> str | None:
+    cat = work.get("catalog") or {}
+    title = (cat.get("title") or "").strip()
+    wid = work.get("work_id") or ""
+    if (
+        title
+        and title != wid
+        and not CAMERA_ID_RE.match(title)
+        and not looks_like_echo(title)
+        and "stichwort" not in title.lower()
+        and not title.startswith("MH-")
+    ):
+        return title
+    kws = clean_keywords(cat.get("keywords"))
+    # Keywords nur wenn mindestens 2 echte Tokens
+    if len(kws) >= 2:
+        return " ".join(kws[:3])
+    desc = (cat.get("description") or "").strip()
+    return title_from_description(desc)
 
 
 def propose_new_id(work: dict, used: set[str]) -> tuple[str, str, str] | None:

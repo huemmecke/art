@@ -15,14 +15,14 @@ from pathlib import Path
 from paths import data_root, load_pipeline_config
 
 PROMPT_DE = """Du katalogisierst ein Kunstwerk fuer ein Atelier-Archiv.
-Nur Deutsch. Kein Chinesisch.
-Antworte NUR mit einem JSON-Objekt (kein Markdown), Beispielstruktur:
-{"title":"Kurzer Werktitel","description":"Zwei saubere deutsche Saetze.","keywords":["motiv","technik","stil"],"technique":"Aquarell","work_group":"ARTC"}
-Regeln:
-- title: 2-5 Woerter, konkret (Motiv), kein Generisches wie Kunstwerk/Bild
-- description: eigener Text, keine Platzhalter
-- work_group: ARTC (Kraftkarton/Artcard), PRINT, oder MISC
-- technique: kurz oder null
+Nur Deutsch. Kein Chinesisch. Keine Platzhalter-Woerter.
+Antworte NUR mit einem JSON-Objekt (kein Markdown).
+Pflichtfelder:
+- title: konkreter Motivname, 2-5 Woerter (z.B. "Hase mit rotem Hut")
+- description: genau 2 deutsche Saetze zum sichtbaren Motiv
+- keywords: 3-6 konkrete Woerter aus dem Bild (keine Generika)
+- technique: z.B. Aquarell, Tusche, Collage — oder null
+- work_group: ARTC bei Kraftkarton/Papier, sonst PRINT oder MISC
 Keine Spekulation zu Kuenstlername oder Preis."""
 
 PROMPT_RETRY = """Gib auf Deutsch:
@@ -34,10 +34,11 @@ Nur Deutsch. Kein Chinesisch. Kein JSON."""
 
 CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+")
 PROMPT_ECHO_RE = re.compile(
-    r"1-2 deutsche|Saetze zu Motiv|Sätze zu Motiv|stichwort1|Motiv Material Stil|"
-    r"Zwei saubere deutsche|Kurzer Werktitel",
+    r"1-2 deutsche|Saetze zu Motiv|Sätze zu Motiv|stichwort\d*|Motiv Material Stil|"
+    r"Zwei saubere deutsche|Kurzer Werktitel|^motiv$|^technik$|^stil$",
     re.I,
 )
+BAD_KW_RE = re.compile(r"^(stichwort\d*|keyword\d*|motiv|technik|stil|a|b|c|d|e)$", re.I)
 
 
 def die(msg: str, code: int = 1) -> None:
@@ -188,7 +189,7 @@ def normalize_result(raw: dict) -> dict:
     clean = []
     for k in kws:
         k = scrub_cjk(k)
-        if not k or PROMPT_ECHO_RE.search(k):
+        if not k or PROMPT_ECHO_RE.search(k) or BAD_KW_RE.match(k):
             continue
         key = k.lower()
         if key in seen:
@@ -287,12 +288,22 @@ def needs_vision(work: dict, *, force: bool) -> bool:
         return True
     cat = work.get("catalog") or {}
     desc = (cat.get("description") or "").strip()
-    kws = cat.get("keywords") or []
-    if desc and kws:
+    kws = [str(k) for k in (cat.get("keywords") or [])]
+    if desc and PROMPT_ECHO_RE.search(desc):
+        return True
+    if any(BAD_KW_RE.match(k) or PROMPT_ECHO_RE.search(k) for k in kws):
+        return True
+    if "stichwort" in (work.get("work_id") or "").lower():
+        return True
+    good_kws = [k for k in kws if k and not BAD_KW_RE.match(k)]
+    if desc and good_kws:
         return False
     models = work.get("models") or {}
-    if models.get("vision") and models.get("processed_at") and desc:
+    if models.get("vision") and models.get("processed_at") and desc and good_kws:
         return False
+    if desc and not good_kws:
+        # Beschreibung ohne brauchbare Keywords → nochmal
+        return True
     return True
 
 
