@@ -8,7 +8,7 @@ set -euo pipefail
 
 BRANCH="${CATALOG_BRANCH:-cursor/catalog-pipeline-board-de5c}"
 # Commit-SHA pinnt den Stand und umgeht raw.githubusercontent.com-Caches
-REF="${CATALOG_SCRIPTS_REF:-ed739c613a126c0f02869f5e30a98ccfe41bdfea}"
+REF="${CATALOG_SCRIPTS_REF:-cursor/catalog-pipeline-board-de5c}"
 BASE="https://raw.githubusercontent.com/huemmecke/art/${REF}/catalog/scripts"
 
 # Ziel: CATALOG_SCRIPTS_DIR oder $PWD/catalog/scripts (nie dirname $0 — curl|bash)

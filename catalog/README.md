@@ -29,12 +29,13 @@ python catalog/scripts/assign_ids.py    # ID aus Dateiname → work/ready/
 ```
 Details: [docs/ingest.md](docs/ingest.md), [docs/assign-ids.md](docs/assign-ids.md)
 
-## Werk-Sidecars (Pilot-Testbilder)
+## Katalog (eine Datei)
 ```bash
 python catalog/scripts/build_work_sidecars.py
-# → catalog/fixtures/sidecars/works/ + Asset-JSONs
+# → $CATALOG_DATA_ROOT/catalog.json
+# → unique Dateinamen: IMG_0614.jpeg, IMG_0614__v2.jpeg, …
 ```
-Still + Framed gruppiert; Jahr/Technik nachpflegbar im Sidecar.
+Still/Framed/Video gruppiert; Jahr/Technik nachpflegbar in `catalog.json`.
 
 ## Nur Board (ohne Vision)
 ```bash

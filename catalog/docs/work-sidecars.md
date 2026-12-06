@@ -1,50 +1,36 @@
-# Werk-Sidecars erzeugen
+# Katalog erzeugen (`catalog.json`)
 
-Gruppiert Still, Framed und Timelapse-Videos zu Werkverzeichnis-Einträgen.  
-Metadaten (Jahr, Technik, …) sind nachpflegbar — Dateinamen bleiben stabil.
+Ein Lauf gruppiert Still/Framed/Video, schreibt **eine** `catalog.json` und benennt Dateien auf unique IDs um.
 
-## Aufruf
+## Aufruf (Mac)
 
 ```bash
-cd /pfad/zu/werkarchiv   # oder art-Repo
-source catalog/.venv/bin/activate
-source catalog/config/local-paths.env   # setzt CATALOG_DATA_ROOT
-
-# Skripte vom Branch nachziehen (im Repo-Root ausführen):
+cd ~/Library/Mobile\ Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv
+# Skripte aktuell halten (Commit-SHA):
+BASE=https://raw.githubusercontent.com/huemmecke/art/cursor/catalog-pipeline-board-de5c/catalog/scripts
 mkdir -p catalog/scripts
-curl -fsSL https://raw.githubusercontent.com/huemmecke/art/cursor/catalog-pipeline-board-de5c/catalog/scripts/sync_scripts_mac.sh | bash
-# prüfen:
-ls catalog/scripts/build_work_sidecars.py
+for f in paths.py wv.py build_work_sidecars.py; do
+  curl -fsSL "$BASE/$f" -o "catalog/scripts/$f"
+done
 
-# Nach Ingest: liest $CATALOG_DATA_ROOT/work, schreibt sidecars dorthin
+source catalog/config/local-paths.env
+source catalog/.venv/bin/activate
 python catalog/scripts/build_work_sidecars.py
+# → $CATALOG_DATA_ROOT/catalog.json
+# → work/IMG_0614.jpeg, work/IMG_0614__v2.jpeg, …
+```
 
-# explizit:
-python catalog/scripts/build_work_sidecars.py \
-  --source ~/CatalogData/werkarchiv/work \
-  --out ~/CatalogData/werkarchiv
-
+```bash
 python catalog/scripts/build_work_sidecars.py --dry-run
+python catalog/scripts/build_work_sidecars.py --no-rename   # nur JSON
+python catalog/scripts/build_work_sidecars.py --split       # + Einzel-JSONs
 ```
 
-Kamera-Dateien (`IMG_0659`, `IMG_0659 (2)`) werden als eine Werk-Gruppe mit `__vN` erkannt.  
-Finale WV-IDs (`MH-2024-ARTC-…`) kommen später per Rename (T013).
+## Ergebnis
 
-## Ausgabe
+| Vorher | Nachher |
+|---|---|
+| `IMG_0614 (2).jpeg` | `IMG_0614__v2.jpeg` |
+| viele `sidecars/*.json` | **eine** `catalog.json` |
 
-```text
-{out}/sidecars/
-  MH-2024-ARTC-V02-woolhead-01.json          # Asset Still
-  MH-2024-ARTC-V02-woolhead-01__framed.json  # Asset Framed
-  works/
-    MH-2024-ARTC-V02-woolhead-01.json        # Werk inkl. members
-    _index.json
-```
-
-## Parser
-
-`catalog/scripts/wv.py` mappt Legacy-Namen:
-
-- `MH_artcards-scan_2024_Vol02_woolhead01.jpg` → `MH-2024-ARTC-V02-woolhead-01`
-- `MH_print_red-warrior01.jpg` → `MH-PRINT-red-warrior-01` (Jahr nachpflegen)
-- `martin-huemmecke_art-timelaps_5.mp4` → `MH-TL-studio-05` (Werk-Link nachpflegen)
+Jahr/Technik bleiben in der Katalogdatei nachpflegbar.
