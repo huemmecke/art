@@ -43,10 +43,13 @@ echo
 echo "→ build_work_sidecars.py"
 python catalog/scripts/build_work_sidecars.py
 echo
+echo "→ vision_enrich.py (lokales Qwen2.5-VL)"
+python catalog/scripts/vision_enrich.py || echo "  !! Vision übersprungen/fehlgeschlagen"
+echo
 echo "════════════════════════════════════════"
 echo "  Fertig"
 if [[ -f "$CATALOG_DATA_ROOT/catalog.json" ]]; then
-  python -c "import json; d=json.load(open('$CATALOG_DATA_ROOT/catalog.json')); print(f\"  {d.get('work_count')} Werke, {d.get('asset_count')} Assets\")"
+  python -c "import json; d=json.load(open('$CATALOG_DATA_ROOT/catalog.json')); print(f\"  {d.get('work_count')} Werke, {d.get('asset_count')} Assets\"); n=sum(1 for w in d.get('works',[]) if (w.get('catalog') or {}).get('description')); print(f\"  mit Beschreibung: {n}\")"
   echo "  $CATALOG_DATA_ROOT/catalog.json"
 fi
 echo "════════════════════════════════════════"

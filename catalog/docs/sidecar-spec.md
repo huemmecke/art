@@ -85,6 +85,10 @@ Darin: alle Werke, ihre Medien (Still / Framed / Video), nachpflegbare Felder.
 }
 ```
 
+## Vision-Felder
+
+`vision_enrich.py` (Qwen2.5-VL / MLX) füllt leer gelassene `catalog.description` / `catalog.keywords` und optional `technique` (`source: vision`). Manuelle Werte bleiben erhalten.
+
 ## Nachpflegen
 
 Jahr, Technik, Beschreibung, Keywords und Video-Links nur in `catalog.json` ändern.  

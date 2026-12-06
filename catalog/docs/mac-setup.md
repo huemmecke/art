@@ -71,7 +71,11 @@ Nur prüfen:
 source catalog/.venv/bin/activate
 python catalog/scripts/board.py next
 # Originale nach ~/CatalogData/inbox/ legen (USB/Export, nicht Share)
+# Nach Katalog-Bau: lokale Beschreibungen
+python catalog/scripts/vision_enrich.py
 ```
+
+Vision-Details: `docs/vision.md`.
 
 ## Doppelklick-Start (Finder)
 

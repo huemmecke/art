@@ -46,3 +46,12 @@ python catalog/scripts/build_work_sidecars.py --no-visual # nur Dateiname
 | viele Sidecars | **eine** `catalog.json` |
 
 Jahr/Technik bleiben in der Katalogdatei nachpflegbar.
+
+## Vision danach
+
+```bash
+python catalog/scripts/vision_enrich.py
+# → description/keywords in catalog.json (lokal Qwen2.5-VL)
+```
+
+Siehe `docs/vision.md`.

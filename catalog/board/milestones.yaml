@@ -35,7 +35,7 @@ milestones:
   - Ableitungspfade stehen im Sidecar
 - id: M4
   title: Lokale Vision und Sidecars
-  status: planned
+  status: active
   goal: Qwen2.5-VL 7B (MLX) katalogisiert Inhalt; Sidecars sind systematisch.
   done_when:
   - Preview-Analyse schreibt description/keywords
