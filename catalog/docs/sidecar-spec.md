@@ -10,7 +10,7 @@ Pro Asset zwei Dateien neben dem logischen Master:
 ```json
 {
   "schema": "huemmecke.catalog.sidecar/v0",
-  "asset_id": "MH-2024-WOOL-01",
+  "asset_id": "MH-2024-ARTC-V02-woolhead-01",
   "media_type": "image",
   "source": {
     "original_path": "inbox/example.jpg",
@@ -18,15 +18,15 @@ Pro Asset zwei Dateien neben dem logischen Master:
     "ingested_at": "2026-12-05T20:00:00+01:00"
   },
   "identity": {
-    "qr_raw": "MH-2024-WOOL-01",
+    "qr_raw": "MH-2024-ARTC-V02-woolhead-01",
     "qr_ok": true,
     "id_source": "qr"
   },
   "group": {
-    "group_id": "MH-2024-WOOL-01",
+    "group_id": "MH-2024-ARTC-V02-woolhead-01",
     "role": "primary",
     "variant_index": 0,
-    "members": ["MH-2024-WOOL-01", "MH-2024-WOOL-01__v1"]
+    "members": ["MH-2024-ARTC-V02-woolhead-01", "MH-2024-ARTC-V02-woolhead-01__v1"]
   },
   "creation_year": {
     "value": 2024,
@@ -42,14 +42,15 @@ Pro Asset zwei Dateien neben dem logischen Master:
     "title": null,
     "description": "",
     "keywords": [],
-    "series": null,
+    "work_group": "ARTC",
+    "series": "Vol02",
     "language": "de"
   },
   "derivatives": {
-    "master": "masters/MH-2024-WOOL-01.jpg",
-    "highres": "derivatives/highres/MH-2024-WOOL-01.jpg",
-    "web": "derivatives/web/MH-2024-WOOL-01.webp",
-    "thumb": "derivatives/thumb/MH-2024-WOOL-01.jpg"
+    "master": "masters/MH-2024-ARTC-V02-woolhead-01.jpg",
+    "highres": "derivatives/highres/MH-2024-ARTC-V02-woolhead-01.jpg",
+    "web": "derivatives/web/MH-2024-ARTC-V02-woolhead-01.webp",
+    "thumb": "derivatives/thumb/MH-2024-ARTC-V02-woolhead-01.jpg"
   },
   "models": {
     "vision": "Qwen2.5-VL-7B-MLX",

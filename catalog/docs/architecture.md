@@ -48,7 +48,8 @@ Pilotquelle im Repo: `uploads/huemmecke-art/inbox/` (nur Lesen/Test, keine Masse
 ## ID- / Namensregel (Werkverzeichnis)
 Siehe `docs/naming.md`.
 
-1. Kanonisch: Werkverzeichnis-ID `MH-{JAHR}-{SERIE}-{NR}`
+1. Kanonisch: Werkverzeichnis-ID `MH-{JAHR}-{WG}[-{VOL}]-{SLUG}[-{NR}]`  
+   (Spiegel der bestehenden Ablage: Artcards+Vol+Titel, Print+Titel — nicht Motiv-Codes wie `WOOL`)
 2. QR (wenn vorhanden) = genau diese ID
 3. Ohne QR: Interim-Gruppierung (`IMG_…`), danach Rename auf WV-ID
 4. Dateinamen/Ableitungen immer von der WV-ID abgeleitet
