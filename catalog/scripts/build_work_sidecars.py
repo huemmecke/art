@@ -113,10 +113,19 @@ def preserve_enrichment(old_works: dict[str, dict], work: dict) -> dict:
             work[key] = old
     old_cat = prev.get("catalog") or {}
     new_cat = work.setdefault("catalog", {})
-    for field in ("description", "keywords"):
+    for field in ("description", "keywords", "title"):
         if old_cat.get(field) not in (None, "", []):
-            if new_cat.get(field) in (None, "", []):
+            if new_cat.get(field) in (None, "", []) or (
+                field == "title" and new_cat.get(field) == work.get("work_id")
+            ):
                 new_cat[field] = old_cat[field]
+    # Gruppenfoto-Pointer + Frontal-Meta erhalten
+    if prev.get("also_on"):
+        work["also_on"] = list(prev["also_on"])
+    if prev.get("presentation"):
+        work["presentation"] = prev["presentation"]
+    if prev.get("capture") and not work.get("capture"):
+        work["capture"] = prev["capture"]
     return work
 
 

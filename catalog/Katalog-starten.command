@@ -50,8 +50,12 @@ echo
 echo "→ assign_work_ids.py (MH-{JAHR}-{UID}, flat ready/, inkl. MOV)"
 python catalog/scripts/assign_work_ids.py || echo "  !! ID-Assign übersprungen"
 echo
+echo "→ frontal_extract.py"
+python catalog/scripts/frontal_extract.py || echo "  !! Frontal übersprungen"
+echo
 echo "════════════════════════════════════════"
 echo "  Fertig"
+echo "  Review: python catalog/scripts/review_ui.py"
 if [[ -f "$CATALOG_DATA_ROOT/catalog.json" ]]; then
   python -c "import json; d=json.load(open('$CATALOG_DATA_ROOT/catalog.json')); print(f\"  {d.get('work_count')} Werke, {d.get('asset_count')} Assets\"); n=sum(1 for w in d.get('works',[]) if (w.get('catalog') or {}).get('description')); print(f\"  mit Beschreibung: {n}\")"
   echo "  $CATALOG_DATA_ROOT/catalog.json"

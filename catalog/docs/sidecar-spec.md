@@ -117,9 +117,29 @@ Beispiel Video-Capture:
 
 Details: `docs/video-meta.md`. Manuelle Werte bleiben erhalten; Meta nie in den Dateinamen schreiben.
 
+## Pointer & Frontal
+
+```json
+"also_on": ["MH-2022-SHEETUID"],
+"presentation": {
+  "frontal_asset_id": "MH-2022-ABCD__frontal",
+  "status": "ok",
+  "confidence": 0.82,
+  "source": "auto",
+  "needs_review": false,
+  "notes": ""
+}
+```
+
+- `also_on` — Gruppenfoto-Verweise (Review-UI / manuell); Pipeline erhält sie  
+- `presentation` — kanonisches Frontalbild (`frontal_extract.py` oder UI)  
+- Datei: `work/ready/{id}__frontal.jpg`  
+
+Siehe `docs/presentation.md`, `docs/multi-work-photos.md`.
+
 ## Nachpflegen
 
-Jahr, Technik, Beschreibung, Keywords und Video-Links nur in `catalog.json` ändern.  
+Jahr, Technik, Beschreibung, Keywords, `also_on`, Frontal nur in `catalog.json` (oder Review-UI).  
 Erneuter Pipeline-Lauf behält gesetzte Werte (Merge).
 
 ## Optional

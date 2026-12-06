@@ -11,5 +11,7 @@
 ## Datenorte (Mac)
 
 - Eingang: `~/CatalogData/werkarchiv/inbox/`
-- Ausgang: `~/CatalogData/werkarchiv/work/ready/{work_id}.ext` (Bilder + MOV gleich)
-- Katalog/Sidecar: `~/CatalogData/werkarchiv/catalog.json`
+- Ausgang: `~/CatalogData/werkarchiv/work/ready/{work_id}.ext` (Bilder + MOV + `{id}__frontal.jpg`)
+- Katalog/Sidecar: `~/CatalogData/werkarchiv/catalog.json` (`also_on`, `presentation`, Capture)
+- Review-UI: `python catalog/scripts/review_ui.py`
+- Überblick: `catalog/docs/overview.md`

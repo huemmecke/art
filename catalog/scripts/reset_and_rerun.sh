@@ -106,6 +106,11 @@ python catalog/scripts/assign_work_ids.py || {
   echo "  !! ID-Assign übersprungen"
 }
 
+echo "==> frontal_extract.py (Frontalansicht + presentation.*)"
+python catalog/scripts/frontal_extract.py || {
+  echo "  !! Frontal-Extrakt übersprungen"
+}
+
 loose=$(find "$WORK" -maxdepth 1 -type f \( -iname '*.mov' -o -iname '*.mp4' -o -iname '*.m4v' \) 2>/dev/null | wc -l | tr -d ' ')
 if [[ "$loose" -gt 0 ]]; then
   echo "!! FEHLER: $loose Video(s) noch in work/-Root nach assign" >&2
@@ -114,5 +119,6 @@ if [[ "$loose" -gt 0 ]]; then
 fi
 
 echo "==> Fertig"
+echo "    Review-UI: python catalog/scripts/review_ui.py"
 ls -la "$DATA/catalog.json"
 python -c "import json; d=json.load(open('$DATA/catalog.json')); print(f\"    {d['work_count']} Werke, {d['asset_count']} Assets\"); n=sum(1 for w in d.get('works',[]) if (w.get('catalog') or {}).get('description')); print(f\"    davon mit Beschreibung: {n}\"); import os; r=os.path.join('$DATA','work','ready'); print(f\"    ready-Ordner: {len([x for x in os.listdir(r) if not x.startswith('.')]) if os.path.isdir(r) else 0}\")"

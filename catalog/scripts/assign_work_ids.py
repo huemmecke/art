@@ -125,6 +125,23 @@ def rewrite_member_paths(work: dict, old_id: str, new_id: str) -> None:
                     .replace(f"/{old_id}__", f"/{new_id}__")
                     .replace(f"/{old_id}", f"/{new_id}")
                 )
+    # presentation.frontal_asset_id umschreiben
+    pres = work.get("presentation") or {}
+    fa = pres.get("frontal_asset_id") or ""
+    if fa == old_id or fa.startswith(f"{old_id}__"):
+        pres["frontal_asset_id"] = fa.replace(old_id, new_id, 1)
+        work["presentation"] = pres
+
+
+def remap_also_on(works: list[dict], id_map: dict[str, str]) -> None:
+    """also_on-Pointer auf neue Sheet-/Werk-IDs umbiegen."""
+    if not id_map:
+        return
+    for work in works:
+        refs = work.get("also_on")
+        if not refs:
+            continue
+        work["also_on"] = [id_map.get(r, r) for r in refs]
 
 
 def rename_ready_tree(
@@ -277,6 +294,7 @@ def main() -> None:
 
     changed = 0
     skipped = 0
+    id_map: dict[str, str] = {}
 
     for work in works:
         old_id = work.get("work_id") or ""
@@ -368,6 +386,7 @@ def main() -> None:
                 continue
             used.discard(old_id)
             used.add(new_id)
+            id_map[old_id] = new_id
             work["work_id"] = new_id
             rewrite_member_paths(work, old_id, new_id)
             prev = root / "derivatives" / "preview" / f"{old_id}.jpg"
@@ -391,6 +410,8 @@ def main() -> None:
             enr["notes"] = f"{note}; {tag}".strip("; ").strip()
 
         changed += 1
+
+    remap_also_on(works, id_map)
 
     if changed and not args.dry_run:
         catalog["updated_at"] = now_iso()
