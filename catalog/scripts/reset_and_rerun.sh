@@ -66,6 +66,11 @@ python catalog/scripts/vision_enrich.py || {
   echo "  !! Vision fehlgeschlagen/übersprungen — catalog.json ohne Beschreibungen"
 }
 
+echo "==> apply_vision_ids.py (IMG_* → MH-TEMP-{gruppe}-{slug})"
+python catalog/scripts/apply_vision_ids.py || {
+  echo "  !! ID-Rename übersprungen"
+}
+
 echo "==> Fertig"
 ls -la "$DATA/catalog.json"
 python -c "import json; d=json.load(open('$DATA/catalog.json')); print(f\"    {d['work_count']} Werke, {d['asset_count']} Assets\"); n=sum(1 for w in d.get('works',[]) if (w.get('catalog') or {}).get('description')); print(f\"    davon mit Beschreibung: {n}\")"

@@ -14,17 +14,30 @@ from pathlib import Path
 
 from paths import data_root, load_pipeline_config
 
-PROMPT_DE = """Du katalogisierst ein Kunstwerk für ein Atelier-Archiv.
-WICHTIG: ausschliesslich Deutsch — kein Chinesisch, kein Englisch in den Feldern.
-Antworte NUR mit einem JSON-Objekt (kein Markdown), exakt so:
-{"description":"1-2 deutsche Saetze zu Motiv Material Stil","keywords":["stichwort1","stichwort2","stichwort3"],"technique":"Technik oder null"}
-Keine Spekulation über Künstlername oder Preis."""
+PROMPT_DE = """Du katalogisierst ein Kunstwerk fuer ein Atelier-Archiv.
+Nur Deutsch. Kein Chinesisch.
+Antworte NUR mit einem JSON-Objekt (kein Markdown), Beispielstruktur:
+{"title":"Kurzer Werktitel","description":"Zwei saubere deutsche Saetze.","keywords":["motiv","technik","stil"],"technique":"Aquarell","work_group":"ARTC"}
+Regeln:
+- title: 2-5 Woerter, konkret (Motiv), kein Generisches wie Kunstwerk/Bild
+- description: eigener Text, keine Platzhalter
+- work_group: ARTC (Kraftkarton/Artcard), PRINT, oder MISC
+- technique: kurz oder null
+Keine Spekulation zu Kuenstlername oder Preis."""
 
-PROMPT_RETRY = """Beschreibe das Kunstwerk kurz auf Deutsch (genau 2 Saetze).
-Dann eine Zeile: Stichworte: a, b, c, d, e
+PROMPT_RETRY = """Gib auf Deutsch:
+Titel: <2-5 Woerter Motiv>
+Beschreibung: <genau 2 Saetze>
+Stichworte: a, b, c, d, e
+Gruppe: ARTC oder PRINT oder MISC
 Nur Deutsch. Kein Chinesisch. Kein JSON."""
 
 CJK_RE = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]+")
+PROMPT_ECHO_RE = re.compile(
+    r"1-2 deutsche|Saetze zu Motiv|Sätze zu Motiv|stichwort1|Motiv Material Stil|"
+    r"Zwei saubere deutsche|Kurzer Werktitel",
+    re.I,
+)
 
 
 def die(msg: str, code: int = 1) -> None:
@@ -159,6 +172,11 @@ def normalize_result(raw: dict) -> dict:
     if isinstance(desc, list):
         desc = " ".join(str(x) for x in desc)
     desc = scrub_cjk(str(desc).strip())
+    if PROMPT_ECHO_RE.search(desc):
+        desc = ""
+    title = scrub_cjk(str(raw.get("title") or raw.get("titel") or "").strip())
+    if PROMPT_ECHO_RE.search(title) or title.lower() in {"kurzer werktitel", "titel"}:
+        title = ""
     kws = raw.get("keywords") or raw.get("stichworte") or []
     if isinstance(kws, str):
         kws = [k.strip() for k in re.split(r"[,;|/]", kws) if k.strip()]
@@ -170,7 +188,7 @@ def normalize_result(raw: dict) -> dict:
     clean = []
     for k in kws:
         k = scrub_cjk(k)
-        if not k:
+        if not k or PROMPT_ECHO_RE.search(k):
             continue
         key = k.lower()
         if key in seen:
@@ -184,26 +202,63 @@ def normalize_result(raw: dict) -> dict:
         tech = scrub_cjk(str(tech).strip()) or None
         if tech and tech.lower() in {"null", "none", "unbekannt", "-"}:
             tech = None
-    return {"description": desc, "keywords": clean, "technique": tech}
+    wg = scrub_cjk(str(raw.get("work_group") or raw.get("gruppe") or "").strip()).upper()
+    if wg not in {"ARTC", "PRINT", "WQT", "INNR", "LETR", "TL", "MISC"}:
+        wg = ""
+    return {
+        "title": title,
+        "description": desc,
+        "keywords": clean,
+        "technique": tech,
+        "work_group": wg or None,
+    }
 
 
 def parse_plain_text(text: str) -> dict:
     """Fallback wenn kein JSON kommt."""
     raw = scrub_cjk(text)
     raw = re.sub(r"```.*?```", " ", raw, flags=re.S).strip()
-    if not raw or len(raw) < 12:
-        return {"description": "", "keywords": [], "technique": None}
+    empty = {
+        "title": "",
+        "description": "",
+        "keywords": [],
+        "technique": None,
+        "work_group": None,
+    }
+    if not raw or len(raw) < 12 or PROMPT_ECHO_RE.search(raw):
+        return empty
+    title = ""
+    mt = re.search(r"(?i)^titel\s*:\s*(.+)$", raw, re.M)
+    if mt:
+        title = scrub_cjk(mt.group(1))
+        raw = (raw[: mt.start()] + raw[mt.end() :]).strip()
+    wg = None
+    mg = re.search(r"(?i)^gruppe\s*:\s*(\w+)$", raw, re.M)
+    if mg:
+        g = mg.group(1).upper()
+        wg = g if g in {"ARTC", "PRINT", "MISC", "WQT", "INNR", "LETR", "TL"} else None
+        raw = (raw[: mg.start()] + raw[mg.end() :]).strip()
     kws: list[str] = []
-    m = re.search(r"(?i)stichworte?\s*:\s*(.+)$", raw, re.M)
+    m = re.search(r"(?i)(?:stichworte?|keywords)\s*:\s*(.+)$", raw, re.M)
     if m:
         kws = [scrub_cjk(x) for x in re.split(r"[,;/]", m.group(1)) if scrub_cjk(x)]
         raw = raw[: m.start()].strip()
-    # erste 1–2 Sätze
+    mb = re.search(r"(?i)^beschreibung\s*:\s*(.+)$", raw, re.M | re.S)
+    if mb:
+        raw = scrub_cjk(mb.group(1))
     parts = re.split(r"(?<=[.!?])\s+", raw)
     desc = " ".join(parts[:2]).strip()
     if len(desc) < 12:
         desc = raw[:400].strip()
-    return {"description": desc, "keywords": kws[:8], "technique": None}
+    if PROMPT_ECHO_RE.search(desc):
+        desc = ""
+    return {
+        "title": title,
+        "description": desc,
+        "keywords": kws[:8],
+        "technique": None,
+        "work_group": wg,
+    }
 
 
 def parse_model_output(text: str) -> dict:
@@ -356,18 +411,24 @@ class VisionEngine:
 def mock_describe(work: dict) -> dict:
     wid = work.get("work_id") or "Werk"
     return {
+        "title": f"Mock {wid}",
         "description": f"Automatische Platzhalter-Beschreibung für {wid} (Mock, kein VLM).",
         "keywords": ["mock", "katalog", wid.lower()],
         "technique": None,
+        "work_group": "MISC",
     }
 
 
 def apply_enrichment(work: dict, result: dict, *, model_label: str) -> None:
     cat = work.setdefault("catalog", {})
+    if result.get("title"):
+        cat["title"] = result["title"]
     if result.get("description"):
         cat["description"] = result["description"]
     if result.get("keywords"):
         cat["keywords"] = result["keywords"]
+    if result.get("work_group"):
+        cat["work_group"] = result["work_group"]
     cat.setdefault("language", "de")
 
     tech = result.get("technique")
