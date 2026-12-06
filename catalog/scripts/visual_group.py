@@ -1,8 +1,8 @@
 """Visuelle Gruppierung: gleiche Arbeit trotz anderer Ausschnitte/Dateinamen.
 
-Nur geometrische Evidenz zählt (ORB+Homographie oder Template-Match Crop).
-Reines Farb-Histogramm reicht bei Kraftkarton/ähnlichem Licht NICHT — sonst
-werden fremde Werke zusammengeworfen.
+Nur geometrische Evidenz zählt (ORB+Homographie oder sehr sicheres Crop-Template).
+Histogramm und lockeres Template-Match reichen bei Kraftkarton NICHT — sonst
+werden fremde Werke zusammengeworfen (ein Fehl-Link zieht ganze Dateiname-Gruppen mit).
 """
 
 from __future__ import annotations
@@ -15,28 +15,18 @@ import numpy as np
 
 DEFAULTS = {
     "max_side": 900,
-    "orb_features": 2000,
-    "ratio_test": 0.75,
-    "min_good_matches": 28,
-    "min_inliers": 14,
-    "min_inlier_ratio": 0.25,
-    "hist_gate": 0.35,  # nur grober Prefilter, kein Merge-Kriterium
-    "crop_min_score": 0.72,  # matchTemplate NCC (nach Texture-Gate)
-    "crop_min_texture": 12.0,  # stddev Graustufen im Template
-    # Detailfotos haben oft gleiche Auflösung → Template muss stark verkleinert werden
-    "crop_scales": [
-        0.18,
-        0.24,
-        0.30,
-        0.38,
-        0.46,
-        0.55,
-        0.65,
-        0.75,
-        0.85,
-        0.95,
-        1.05,
-    ],
+    "orb_features": 1600,
+    "ratio_test": 0.72,
+    "min_good_matches": 35,
+    "min_inliers": 18,
+    "min_inlier_ratio": 0.30,
+    "hist_gate": 0.40,  # nur grober Prefilter
+    # Crop: sehr streng — Kraftkarton liefert sonst ~0.85–0.90 NCC-Falschtreffer
+    "crop_min_score": 0.94,
+    "crop_min_edge": 0.80,
+    "crop_min_texture": 18.0,
+    "crop_min_peak_z": 5.5,
+    "crop_scales": [0.22, 0.30, 0.38, 0.48, 0.58, 0.70, 0.82, 0.95],
 }
 
 
@@ -104,14 +94,12 @@ def prepare_thumbs(paths: list[Path], cfg: dict | None = None) -> list[Thumb]:
     c = {**DEFAULTS, **(cfg or {})}
     orb = cv2.ORB_create(nfeatures=int(c["orb_features"]))
     out: list[Thumb] = []
-    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
     for p in paths:
         bgr = _load_bgr(p, int(c["max_side"]))
         if bgr is None:
             print(f"  !! Bild nicht lesbar: {p.name}")
             continue
         gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-        gray = clahe.apply(gray)
         kp, desc = orb.detectAndCompute(gray, None)
         out.append(
             Thumb(
@@ -134,57 +122,70 @@ def _hist_corr(a: np.ndarray, b: np.ndarray) -> float:
     return float(cv2.compareHist(ha, hb, cv2.HISTCMP_CORREL))
 
 
-def _template_ncc(hay: np.ndarray, needle: np.ndarray, scales: list[float]) -> float:
-    """Sucht needle (ggf. skaliert) in hay; max NCC."""
+def _best_template(
+    hay: np.ndarray, needle: np.ndarray, scales: list[float], min_tex: float, min_z: float
+) -> float:
+    """Max NCC nur wenn Peak klar über dem Response-Rauschen liegt."""
     hh, hw = hay.shape[:2]
     nh, nw = needle.shape[:2]
-    if nh < 24 or nw < 24 or hh < 40 or hw < 40:
+    if nh < 32 or nw < 32 or hh < 48 or hw < 48:
         return 0.0
+    if float(np.std(needle)) < min_tex:
+        return 0.0
+
     best = 0.0
     for scale in scales:
         tw, th = int(nw * scale), int(nh * scale)
-        if tw < 28 or th < 28:
-            continue
-        if tw >= hw or th >= hh:
+        if tw < 36 or th < 36 or tw >= hw or th >= hh:
             continue
         templ = cv2.resize(needle, (tw, th), interpolation=cv2.INTER_AREA)
-        if float(np.std(templ)) < 8.0:
+        if float(np.std(templ)) < min_tex:
             continue
         try:
             res = cv2.matchTemplate(hay, templ, cv2.TM_CCOEFF_NORMED)
         except cv2.error:
             continue
         _min_v, max_v, _min_l, _max_l = cv2.minMaxLoc(res)
-        if max_v > best:
-            best = float(max_v)
+        peak = float(max_v)
+        mu = float(res.mean())
+        sigma = float(res.std()) + 1e-6
+        if (peak - mu) / sigma < min_z:
+            continue
+        if peak > best:
+            best = peak
     return best
 
 
 def _edge(gray: np.ndarray) -> np.ndarray:
-    return cv2.Canny(gray, 40, 120)
+    return cv2.Canny(gray, 50, 140)
 
 
 def _crop_template_score(a: Thumb, b: Thumb, cfg: dict) -> float:
-    """Prüft Detailfoto/Ausschnitt in beide Richtungen (Grau + Kanten)."""
+    """
+    Ausschnitt nur, wenn Grau-NCC und Kanten-NCC beide stark sind.
+    Ein einzelner hoher Grau-Score auf Kraftkarton reicht nicht.
+    """
     scales = list(cfg["crop_scales"])
     min_tex = float(cfg["crop_min_texture"])
+    min_z = float(cfg["crop_min_peak_z"])
+    need_gray = float(cfg["crop_min_score"])
+    need_edge = float(cfg["crop_min_edge"])
 
-    pairs = ((a.gray, b.gray), (b.gray, a.gray))
-    best = 0.0
-    for needle, hay in pairs:
-        if float(np.std(needle)) < min_tex:
+    best_ok = 0.0
+    for needle, hay in ((a.gray, b.gray), (b.gray, a.gray)):
+        g = _best_template(hay, needle, scales, min_tex, min_z)
+        if g < need_gray:
             continue
-        # Grau
-        best = max(best, _template_ncc(hay, needle, scales))
-        # Kanten — robuster bei Kraftkarton/Lichtwechsel
-        best = max(best, _template_ncc(_edge(hay), _edge(needle), scales))
-        if best >= 0.95:
-            break
-    return best
+        e = _best_template(_edge(hay), _edge(needle), scales, 6.0, min_z * 0.85)
+        if e < need_edge:
+            continue
+        # konsolidierter Score (grau dominiert, Kante muss mitziehen)
+        best_ok = max(best_ok, 0.7 * g + 0.3 * e)
+    return best_ok
 
 
 def _orb_homography(a: Thumb, b: Thumb, cfg: dict) -> tuple[float, str]:
-    if a.desc is None or b.desc is None or len(a.kp) < 10 or len(b.kp) < 10:
+    if a.desc is None or b.desc is None or len(a.kp) < 12 or len(b.kp) < 12:
         return 0.0, "orb_skip"
 
     bf = cv2.BFMatcher(cv2.NORM_HAMMING, crossCheck=False)
@@ -207,7 +208,7 @@ def _orb_homography(a: Thumb, b: Thumb, cfg: dict) -> tuple[float, str]:
 
     src = np.float32([a.kp[m.queryIdx].pt for m in good]).reshape(-1, 1, 2)
     dst = np.float32([b.kp[m.trainIdx].pt for m in good]).reshape(-1, 1, 2)
-    H, mask = cv2.findHomography(src, dst, cv2.RANSAC, 4.5)
+    H, mask = cv2.findHomography(src, dst, cv2.RANSAC, 4.0)
     if H is None or mask is None:
         return 0.0, "no_homography"
 
@@ -221,7 +222,7 @@ def _orb_homography(a: Thumb, b: Thumb, cfg: dict) -> tuple[float, str]:
 
 
 def pair_score(a: Thumb, b: Thumb, cfg: dict | None = None) -> tuple[float, str]:
-    """Nur geometrische Treffer (Homographie / Crop-Template) — kein Histogramm-Merge."""
+    """Nur geometrische Treffer — kein Histogramm-Merge, Crop nur mit Doppelbestätigung."""
     c = {**DEFAULTS, **(cfg or {})}
     hist = _hist_corr(a.bgr, b.bgr)
     if hist < float(c["hist_gate"]):
@@ -232,8 +233,9 @@ def pair_score(a: Thumb, b: Thumb, cfg: dict | None = None) -> tuple[float, str]
         return orb_score, orb_method
 
     crop = _crop_template_score(a, b, c)
-    if crop >= float(c["crop_min_score"]):
-        return min(1.0, 0.55 + 0.45 * crop), "crop_template"
+    # crop_template_score liefert schon 0 wenn Grau/Kante nicht beide passen
+    if crop >= float(c["crop_min_score"]) * 0.85:
+        return min(1.0, crop), "crop_template"
 
     return 0.0, "no_match"
 
@@ -285,7 +287,6 @@ def cluster_paths(
 
     clusters: list[list[Path]] = []
     for members in buckets.values():
-        # größte Fläche zuerst (voller Frame), Name als Tiebreaker
         members_sorted = sorted(members, key=lambda t: (-t.pixels, t.path.name))
         clusters.append([t.path for t in members_sorted])
 

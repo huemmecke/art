@@ -308,7 +308,7 @@ def main() -> None:
         clusters = cluster_paths(
             stills,
             cfg=visual_cfg,
-            min_score=float(visual_cfg.get("min_score", 0.68)),
+            min_score=float(visual_cfg.get("min_score", 0.70)),
             seed_groups=dict(seed_groups),
         )
     else:
