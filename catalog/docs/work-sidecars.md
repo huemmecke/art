@@ -10,11 +10,11 @@ cd /pfad/zu/werkarchiv   # oder art-Repo
 source catalog/.venv/bin/activate
 source catalog/config/local-paths.env   # setzt CATALOG_DATA_ROOT
 
-# Skripte vom Branch nachziehen (falls Datei fehlt):
+# Skripte vom Branch nachziehen (im Repo-Root ausführen):
+mkdir -p catalog/scripts
 curl -fsSL https://raw.githubusercontent.com/huemmecke/art/cursor/catalog-pipeline-board-de5c/catalog/scripts/sync_scripts_mac.sh | bash
-# oder einzeln:
-# curl -fsSL …/wv.py -o catalog/scripts/wv.py
-# curl -fsSL …/build_work_sidecars.py -o catalog/scripts/build_work_sidecars.py
+# prüfen:
+ls catalog/scripts/build_work_sidecars.py
 
 # Nach Ingest: liest $CATALOG_DATA_ROOT/work, schreibt sidecars dorthin
 python catalog/scripts/build_work_sidecars.py
