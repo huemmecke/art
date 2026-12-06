@@ -43,7 +43,7 @@ def resolve_model_dir(cfg: dict) -> Path:
     repo = (
         os.environ.get("CATALOG_VLM_REPO")
         or vision.get("repo")
-        or "mlx-community/Qwen2.5-VL-7B-Instruct-4bit"
+        or "mlx-community/Qwen2.5-VL-3B-Instruct-4bit"
     )
     local = root / repo.replace("/", "__")
     if local.is_dir():

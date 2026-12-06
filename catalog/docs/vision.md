@@ -6,7 +6,8 @@ Nach `build_work_sidecars.py` schreibt `vision_enrich.py` **description**, **key
 
 ```bash
 ./catalog/scripts/bootstrap_mac.sh --with-model
-# Modell → ~/CatalogModels/mlx-community__Qwen2.5-VL-7B-Instruct-4bit
+# Default: ~/CatalogModels/mlx-community__Qwen2.5-VL-3B-Instruct-4bit
+# Optional größer: CATALOG_VLM_REPO=mlx-community/Qwen2.5-VL-7B-Instruct-4bit
 ```
 
 ## Aufruf

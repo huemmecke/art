@@ -8,9 +8,9 @@ VENV="$CATALOG/.venv"
 REQ="$CATALOG/requirements-mac.txt"
 DATA_ROOT="${CATALOG_DATA_ROOT:-$HOME/CatalogData}"
 MODEL_ROOT="${CATALOG_MODEL_ROOT:-$HOME/CatalogModels}"
-# Bekannte MLX-Variante; bei Bedarf überschreiben:
+# Default 3B (stabiler auf 32 GB); bei Bedarf:
 #   CATALOG_VLM_REPO=mlx-community/Qwen2.5-VL-7B-Instruct-4bit
-VLM_REPO="${CATALOG_VLM_REPO:-mlx-community/Qwen2.5-VL-7B-Instruct-4bit}"
+VLM_REPO="${CATALOG_VLM_REPO:-mlx-community/Qwen2.5-VL-3B-Instruct-4bit}"
 
 WITH_MODEL=0
 DOCTOR=0
