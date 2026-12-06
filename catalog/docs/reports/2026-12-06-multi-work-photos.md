@@ -1,17 +1,14 @@
-# Statusreport — Mehrfach-Fotos 2026-12-06 (Europe/Berlin)
+# Statusreport — Gruppenfoto-Pointer 2026-12-06 (Europe/Berlin)
 
 ## Verdict
 
-Mehrere Zeichnungen auf einem Foto sind **keine Varianten eines Werks**. Systematik: **Sheet-Aufnahme + Crops → je eigene `work_id`**, verknüpft über Regionen / `contains_works`.
+Mehrfach-Aufnahmen werden **nicht** in Crops zerlegt. Stattdessen **Pointer**: Werk ↔ Gruppenfoto (`also_on` / `shows_works`).
+
+## Entscheidung (Feedback)
+
+Crop-als-Master war unerwünscht. Gewünscht: wissen, dass ein Werk **auch auf dem Gruppenfoto** vorkommt.
 
 ## Festgehalten
 
-- Spec: `docs/multi-work-photos.md`
-- Ticket: **T017** (todo, M4)
-- Kurzfristig manuell: Sheet flaggen, Crops erneut in `inbox/`, Pipeline wie Einzelbilder
-
-## Nächster Bau (T017)
-
-1. `multi_work`-Flag (Vision oder manuell)
-2. Sheets von ORB-Merge mit Einzelwerken ausschließen
-3. Crop-Ableitung + Zuordnung in `catalog.json`
+- Spec: `docs/multi-work-photos.md` (überarbeitet)
+- Ticket **T017** angepasst

@@ -1,107 +1,71 @@
-# Mehrere Zeichnungen in einem Foto
+# Gruppenfotos mit mehreren Werken
 
-Manchmal liegt **mehr als ein Werk** auf demselben Foto (Tisch, Wand, Scan-Stapel).  
-Das ist **kein** Varianten-Fall (`__vN`) und **kein** Grund, alles zu einer `work_id` zu mergen.
+Manchmal liegt mehr als eine Zeichnung auf demselben Foto.  
+Wir **schneiden nichts aus**. Jedes Werk behält seine eigenen Fotos; das Gruppenfoto ist nur ein **Verweis**.
 
-## Prinzip
+## In einfachen Worten
 
-| Ebene | Was | ID |
-|---|---|---|
-| **Aufnahme** | das Mehrfach-Foto (Dokument) | eigene Asset-ID, Rolle `sheet` |
-| **Werk** | jede einzelne Zeichnung | eigene `work_id` (unique pro Künstler) |
-| **Crop** | Ausschnitt aus dem Sheet | Still unter dem jeweiligen Werk |
+- Werk A hat seine normalen Fotos.
+- Es gibt zusätzlich ein Gruppenfoto (mehrere Zeichnungen darauf).
+- Am Werk steht ein **Pointer**: „kommt auch vor auf Gruppenfoto X“.
+- Am Gruppenfoto steht die Liste: „zeigt Werke A, B, C“.
 
-Meta (Titel, Keywords, Jahr, Ort) bleibt in `catalog.json` — nie im Dateinamen.
+So weiß man später: Einzelaufnahme und Gruppenfoto gehören zusammen — ohne doppelte Katalogeinträge aus Crops.
 
-## Katalog-Modell (Soll)
+## Katalog-Modell
+
+Am **Werk** (Pointer hinaus):
 
 ```json
 {
   "work_id": "MH-2022-A1B2C3D4",
-  "members": {
-    "stills": [
-      {
-        "asset_id": "MH-2022-A1B2C3D4",
-        "path": "work/ready/MH-2022-A1B2C3D4/MH-2022-A1B2C3D4.jpg",
-        "role": "still",
-        "derived_from": {
-          "sheet_asset_id": "IMG_1200",
-          "region": { "x": 0.05, "y": 0.10, "w": 0.40, "h": 0.55 },
-          "unit": "norm"
-        }
-      }
-    ],
-    "sheets": [],
-    "videos": []
-  }
+  "members": { "stills": [ "…" ], "videos": [] },
+  "also_on": [
+    {
+      "sheet_work_id": "IMG_1200",
+      "sheet_path": "work/ready/IMG_1200/IMG_1200.jpg",
+      "note": "Gruppenfoto Tisch"
+    }
+  ]
 }
 ```
 
-Das Quellfoto selbst als Sheet-Werk oder orphan Asset:
+Am **Gruppenfoto** (Pointer hinein):
 
 ```json
 {
   "work_id": "IMG_1200",
   "catalog": { "work_group": "SHEET", "title": "" },
   "members": {
-    "stills": [],
-    "sheets": [
+    "stills": [
       {
         "asset_id": "IMG_1200",
         "path": "work/ready/IMG_1200/IMG_1200.jpg",
-        "role": "sheet",
-        "contains_works": ["MH-2022-A1B2C3D4", "MH-2022-E5F6G7H8"]
+        "role": "sheet"
       }
     ]
   },
+  "shows_works": ["MH-2022-A1B2C3D4", "MH-2022-E5F6G7H8"],
   "enrichment": {
     "multi_work": true,
     "multi_work_needs_review": true,
-    "notes": "Mehrere Werke auf einer Aufnahme — Crops zuordnen"
+    "notes": "Gruppenfoto — shows_works nachpflegen"
   }
 }
 ```
 
-`region` = normalisierte Bounding-Box (`0–1` relativ zur Bildbreite/-höhe), damit Resolution-Wechsel egal ist.
+Optional später: grobe Region auf dem Sheet (`x,y,w,h`), wenn man markieren will *wo* das Werk liegt — kein Pflicht-Crop.
 
-## Pipeline-Stufen
+## Was wir nicht tun
 
-1. **Erkennen / Flaggen**  
-   Vision oder manuell: `multi_work: true`, grobe Anzahl.  
-   Solche Fotos **nicht** per ORB mit Einzelwerken zu einer ID mergen.
+- Kein automatisches Ausschneiden als eigene Master-Dateien
+- Kein Mergen aller Motive zu einer `work_id`
+- Kein ORB-Merge Sheet ↔ Einzelwerk nur wegen ähnlichem Hintergrund
 
-2. **Regionen**  
-   Zuerst manuell oder halbautomatisch (Rechtecke). Später optional Detektor.  
-   Unsichere → `multi_work_needs_review`.
+## Operativ (jetzt)
 
-3. **Crops erzeugen**  
-   Ableitung nach `derivatives/crops/` bzw. direkt als Still nach `work/ready/{work_id}/`.  
-   Sheet-Original bleibt erhalten.
+1. Gruppenfoto normal ingestieren (eigener Katalog-Eintrag, Flag `multi_work`).
+2. In `shows_works` / `also_on` die Werk-IDs eintragen (manuell oder später UI).
+3. Einzelwerke weiter über ihre eigenen Stills beschreiben (Vision).
 
-4. **Zuordnung**  
-   - Crop → bestehendes Werk (wenn Motiv schon katalogisiert), oder  
-   - neues `MH-{JAHR}-{UID}` aus Crop-Hash + Capture-Datum des Sheets.
-
-5. **Vision**  
-   Beschreibung/Keywords **pro Crop/Werk**, nicht pauschal über das ganze Sheet.
-
-## Was bewusst nicht
-
-- Sheet als „ein Werk“ mit allen Motiven in einer Description
-- Visuelles Mergen Sheet ↔ Einzelaufnahme nur weil Kraftkarton/Hintergrund ähnlich ist
-- Meta-Slugs im Dateinamen (`…-links-hase-rechts-hut`)
-
-## Operativ (jetzt, ohne Automatik)
-
-1. Mehrfachfotos in Inbox belassen oder Unterordner `inbox/sheets/` (Konvention).
-2. Nach Ingest: in `catalog.json` am Eintrag `enrichment.multi_work: true` setzen.
-3. Crops manuell (Vorschau) exportieren und als eigene Dateien wieder in `inbox/` legen — Pipeline behandelt sie wie normale Stills.
-4. Sheet-Eintrag später mit `contains_works` verknüpfen (Ticket T017).
-
-## Abgrenzung zur bestehenden Gruppierung
-
-| Fall | Behandlung |
-|---|---|
-| Mehrere Fotos **derselben** Zeichnung | eine `work_id`, `__vN` / ORB-Cluster |
-| **Ein** Foto, **mehrere** Zeichnungen | Sheet + N Werke + Crops |
-| Ausschnitt-Foto einer Zeichnung | Variante desselben Werks (bestehende ORB/Crop-Logik) |
+Ticket: **T017**.
