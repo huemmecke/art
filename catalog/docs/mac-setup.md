@@ -73,6 +73,24 @@ python catalog/scripts/board.py next
 # Originale nach ~/CatalogData/inbox/ legen (USB/Export, nicht Share)
 ```
 
+## Doppelklick-Start (Finder)
+
+Im Ordner `catalog/`:
+
+| Datei | Aktion |
+|---|---|
+| `Katalog-starten.command` | Ingest + `catalog.json` (+ unique Dateinamen) |
+| `Katalog-reset-starten.command` | Ausgaben löschen, dann neu bauen |
+
+Einmal ausführbar machen (falls macOS blockiert):
+
+```bash
+chmod +x catalog/Katalog-starten.command catalog/Katalog-reset-starten.command
+xattr -d com.apple.quarantine catalog/Katalog-starten.command catalog/Katalog-reset-starten.command 2>/dev/null || true
+```
+
+Dann im Finder doppelklicken — es öffnet sich ein Terminal.
+
 ## Nicht im Bootstrap
 - Cursor Desktop / Account  
 - Adobe Lightroom  
