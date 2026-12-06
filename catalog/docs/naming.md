@@ -64,7 +64,22 @@ MH-{JAHR}-{WG}[-{VOL}]-{SLUG}[-{NR}]
 - Scan-/Medium-Wörter (`artcards-scan`) → gehören in Sidecar (`source.capture_type`), nicht in die ID.
 - Foto-Varianten derselben Arbeit → `__vN` am Dateinamen, gleiche WV-ID.
 
-Solange Zuordnung unklar: Interim `MH-TEMP-{laufnr}` oder Kamera-Gruppenname bleibt bis Review — **Endname erst nach Katalogzuordnung**.
+### Auto-ID (Kamera-Batch, ohne QR / ohne WV-Titel)
+
+```text
+MH-{JAHR}-{UID}
+```
+
+| Teil | Bedeutung |
+|---|---|
+| `MH` | Künstler-Präfix (**unique pro Künstler** — nie ohne Präfix, nie fremdes Kürzel) |
+| `JAHR` | aus EXIF `DateTimeOriginal` (sonst Datei-mtime, sonst `XXXX`) |
+| `UID` | 8-Zeichen Content-Hash der Primary-Datei (stabil, kollisionssicher im Künstler-Raum) |
+
+**Wichtig:** Titel, Beschreibung, Keywords, Technik stehen **nur** in `catalog.json` — nicht im Dateinamen.  
+Vision-Slugs / `MH-TEMP-hase-…` sind veraltet.
+
+Skript: `python catalog/scripts/assign_work_ids.py`
 
 ## 2. Dateinamen
 
@@ -126,10 +141,11 @@ Mit QR später: QR enthält exakt die WV-ID → Schritt 2 entfällt.
 | `catalog.work_group` | `ARTC` | Werkgruppe |
 | `source.legacy_name` | `MH_artcards-scan_2024_Vol02_woolhead01.jpg` | Rückverweis |
 
-## 6. Datum / Technik → Sidecar, nicht Dateiname
+## 6. Datum / Technik / Vision → catalog.json, nicht Dateiname
 
-Entstehungsjahr, Technik, Beschreibung und Video-Zuordnung gehören ins **Work-Sidecar**  
-(`sidecars/works/{work_id}.json`) und können nachträglich gesetzt werden — ohne Rename.
+Kanonische Metadaten-Datei: **`$CATALOG_DATA_ROOT/catalog.json`**.  
+Entstehungsjahr (EXIF), Technik, Beschreibung, Keywords, Titel — alles dort.  
+Optional Debug: `sidecars/works/{work_id}.json` via `--split`.
 
 Still + Framed (+ später Timelapse) hängen über `members` am selben `work_id`.
 
@@ -137,10 +153,11 @@ Siehe `sidecar-spec.md` und `python catalog/scripts/build_work_sidecars.py`.
 
 ## 7. Regeln (kurz)
 
-1. Ein Werk = eine WV-ID  
-2. Artcards: **Volumen bleibt Teil der ID** (`V01` …)  
-3. Titel-Slug bleibt Teil der ID (nicht nur laufende Seriennummer)  
-4. Mehrere Aufnahmen derselben Arbeit = `__vN`, gleiche Gruppe  
-5. Keine `IMG_…` in `masters/` / Website-Exports  
-6. Legacy-Namen bleiben als `source.legacy_name` erhalten  
-7. Jahr/Technik nachpflegen nur im Sidecar  
+1. **ID unique pro Künstler** (Namensraum `MH-…`)  
+2. Ein Werk = eine ID; Varianten = `__vN`  
+3. Dateiname = ID; Meta nur in `catalog.json`  
+4. Kamera-Batch: Auto-ID `MH-{JAHR}-{UID}` (EXIF + Hash)  
+5. Kanonische WV-IDs mit WG/Slug, sobald Werkgruppe/Titel klar  
+6. Artcards: Volumen Teil der kanonischen WV-ID (`V01` …)  
+7. Keine `IMG_…` in `masters/` / Website-Exports  
+8. Legacy-Namen als `source.legacy_name` / `legacy_name` erhalten  

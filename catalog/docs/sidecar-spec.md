@@ -85,9 +85,11 @@ Darin: alle Werke, ihre Medien (Still / Framed / Video), nachpflegbare Felder.
 }
 ```
 
-## Vision-Felder
+## Vision- & Datumsfelder
 
-`vision_enrich.py` (Qwen2.5-VL / MLX) füllt leer gelassene `catalog.description` / `catalog.keywords` und optional `technique` (`source: vision`). Manuelle Werte bleiben erhalten.
+`vision_enrich.py` füllt `catalog.title` / `description` / `keywords` und optional `technique` (`source: vision`).  
+`assign_work_ids.py` setzt `creation_year` + `capture.datetime` aus EXIF und vergibt `MH-{JAHR}-{UID}`.  
+Manuelle Werte bleiben erhalten; Meta nie in den Dateinamen schreiben.
 
 ## Nachpflegen
 

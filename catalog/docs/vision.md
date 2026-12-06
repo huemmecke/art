@@ -41,14 +41,12 @@ Optionen:
 - Report: `$CATALOG_DATA_ROOT/reports/vision_*.json`
 - Previews: `$CATALOG_DATA_ROOT/derivatives/preview/{work_id}.jpg`
 
-## Sinnvolle Dateinamen (Interim)
+## Dateinamen
 
-Nach Vision:
+Vision schreibt **nur** Meta in `catalog.json`. IDs vergibt:
 
 ```bash
-python catalog/scripts/apply_vision_ids.py          # schreibt um
-python catalog/scripts/apply_vision_ids.py --dry-run
+python catalog/scripts/assign_work_ids.py
 ```
 
-`IMG_0614` → z. B. `MH-TEMP-artc-hase-roter-hut` unter `work/ready/{id}/`.  
-Jahr/Volumen fehlen oft noch → bewusst `MH-TEMP-…` bis Review; kanonisch später `MH-{JAHR}-{WG}-…`.
+`IMG_0614` → `MH-{JAHR}-{UID}` (EXIF-Jahr + Datei-Hash). Siehe `docs/naming.md`.

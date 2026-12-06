@@ -66,9 +66,9 @@ python catalog/scripts/vision_enrich.py || {
   echo "  !! Vision fehlgeschlagen/übersprungen — catalog.json ohne Beschreibungen"
 }
 
-echo "==> apply_vision_ids.py (IMG_* → MH-TEMP-{gruppe}-{slug})"
-python catalog/scripts/apply_vision_ids.py || {
-  echo "  !! ID-Rename übersprungen"
+echo "==> assign_work_ids.py (IMG_* → MH-{JAHR}-{UID}, Meta in catalog.json)"
+python catalog/scripts/assign_work_ids.py || {
+  echo "  !! ID-Assign übersprungen"
 }
 
 echo "==> Fertig"

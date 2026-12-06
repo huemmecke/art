@@ -3,6 +3,12 @@
 data_root: ~/CatalogData   # außerhalb von git empfohlen
 pilot_inbox: uploads/huemmecke-art/inbox
 
+# Künstler-Namensraum: IDs sind unique pro Präfix (nie ohne, nie geteilt)
+identity:
+  artist_prefix: MH
+  uid_length: 8
+  # Auto: MH-{year}-{uid}  |  kanonisch später: MH-{year}-{WG}-…
+
 ingest:
   image_exts: [jpg, jpeg, png, heic, heif, tif, tiff, raw, dng, cr2, nef]
   video_exts: [mp4, mov, m4v]
