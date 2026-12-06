@@ -51,6 +51,18 @@ mkdir -p "$DATA"/{inbox,work,sidecars,manifests,reports,derivatives,masters,quar
 
 cd "$PROJECT"
 
+# Alter Script-Stand erzeugt noch ready/{id}/ Unterordner + lässt .mov in work/
+if ! grep -q "flatten_ready_subdirs" "$CATALOG_DIR/scripts/build_work_sidecars.py"; then
+  echo "FEHLER: build_work_sidecars.py ist veraltet (kein flat ready/)." >&2
+  echo "Scripts liegen hier: $CATALOG_DIR/scripts" >&2
+  echo "Bitte syncen (fester Commit), dann Reset erneut:" >&2
+  echo "  cd \"$PROJECT\"" >&2
+  echo "  export CATALOG_SCRIPTS_REF=<neuer-commit-sha>" >&2
+  echo "  bash catalog/scripts/sync_scripts_mac.sh" >&2
+  exit 1
+fi
+echo "    script-layout: flat ready/ OK ($CATALOG_DIR/scripts/build_work_sidecars.py)"
+
 if [[ "$inbox_count" -gt 0 ]]; then
   echo "==> ingest.py"
   python catalog/scripts/ingest.py
@@ -58,6 +70,7 @@ fi
 
 echo "==> build_work_sidecars.py"
 python catalog/scripts/build_work_sidecars.py
+# Erwartung: erste Zeile enthält PIPELINE_LAYOUT=flat-ready-v1
 
 # Guard: keine Medien lose in work/ (müssen unter work/ready/ liegen)
 loose=$(find "$WORK" -maxdepth 1 -type f \( \

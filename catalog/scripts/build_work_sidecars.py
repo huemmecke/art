@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Ein catalog.json: visuelle Werk-Gruppen (Ausschnitte) + unique Dateinamen."""
+"""Ein catalog.json: visuelle Werk-Gruppen (Ausschnitte) + unique Dateinamen.
+
+Layout: flach work/ready/{work_id}.ext (kein Unterordner pro Werk).
+PIPELINE_LAYOUT=flat-ready-v1
+"""
 
 from __future__ import annotations
 
@@ -334,6 +338,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_parser().parse_args()
+    # Muss in der Terminal-Ausgabe stehen — sonst läuft ein alter Script-Stand
+    print("PIPELINE_LAYOUT=flat-ready-v1  (work/ready/{id}.ext, inkl. .mov)")
     config = load_pipeline_config(args.config)
     group_cfg = config.get("grouping") or {}
     visual_cfg = group_cfg.get("visual") or {}
