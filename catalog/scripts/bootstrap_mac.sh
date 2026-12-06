@@ -140,7 +140,7 @@ doctor() {
   need_darwin
   need_apple_silicon
 
-  for c in brew python3 ffmpeg magick identify vips zbar; do
+  for c in brew python3 ffmpeg magick identify vips; do
     if command -v "$c" >/dev/null 2>&1; then
       ok "$c: $(command -v "$c")"
     else
@@ -148,6 +148,15 @@ doctor() {
       errors=$((errors + 1))
     fi
   done
+  # Homebrew liefert zbarimg/zbarcam, nicht zwingend ein Binary namens "zbar".
+  if command -v zbarimg >/dev/null 2>&1; then
+    ok "zbarimg: $(command -v zbarimg)"
+  elif command -v zbar >/dev/null 2>&1; then
+    ok "zbar: $(command -v zbar)"
+  else
+    fail "fehlt: zbarimg (brew install zbar)"
+    errors=$((errors + 1))
+  fi
 
   if [[ -x "$VENV/bin/python" ]]; then
     ok "venv: $VENV"
