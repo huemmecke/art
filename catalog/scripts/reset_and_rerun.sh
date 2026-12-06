@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# Löscht Pipeline-Ausgaben unter $CATALOG_DATA_ROOT und lässt Ingest + Katalog neu laufen.
+set -euo pipefail
+
+CATALOG_DIR="$(cd "$(dirname "$0")/.." && pwd)"   # …/werkarchiv/catalog
+PROJECT="$(cd "$CATALOG_DIR/.." && pwd)"         # …/werkarchiv
+
+# shellcheck disable=SC1091
+[[ -f "$CATALOG_DIR/config/local-paths.env" ]] && source "$CATALOG_DIR/config/local-paths.env"
+# shellcheck disable=SC1091
+[[ -f "$CATALOG_DIR/.venv/bin/activate" ]] && source "$CATALOG_DIR/.venv/bin/activate"
+
+DATA="${CATALOG_DATA_ROOT:-$HOME/CatalogData/werkarchiv}"
+mkdir -p "$DATA"
+DATA="$(cd "$DATA" && pwd)"
+
+echo "==> Project: $PROJECT"
+echo "==> Data:    $DATA"
+
+INBOX="$DATA/inbox"
+WORK="$DATA/work"
+mkdir -p "$INBOX" "$WORK"
+
+inbox_count=$(find "$INBOX" -type f \( \
+  -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.heic' -o \
+  -iname '*.heif' -o -iname '*.tif' -o -iname '*.tiff' -o -iname '*.mp4' -o \
+  -iname '*.mov' -o -iname '*.m4v' \
+\) 2>/dev/null | wc -l | tr -d ' ')
+echo "    inbox media: $inbox_count"
+
+for d in sidecars manifests reports derivatives masters quarantine; do
+  if [[ -e "$DATA/$d" ]]; then
+    echo "    rm -rf $d/"
+    rm -rf "$DATA/$d"
+  fi
+done
+if [[ -f "$DATA/catalog.json" ]]; then
+  echo "    rm catalog.json"
+  rm -f "$DATA/catalog.json"
+fi
+
+if [[ "$inbox_count" -gt 0 ]]; then
+  echo "    reset work/"
+  rm -rf "$WORK"
+  mkdir -p "$WORK"
+else
+  echo "!! inbox leer — work/ bleibt, Katalog wird aus work neu gebaut"
+fi
+
+mkdir -p "$DATA"/{inbox,work,sidecars,manifests,reports,derivatives,masters,quarantine}
+
+cd "$PROJECT"
+
+if [[ "$inbox_count" -gt 0 ]]; then
+  echo "==> ingest.py"
+  python catalog/scripts/ingest.py
+fi
+
+echo "==> build_work_sidecars.py"
+python catalog/scripts/build_work_sidecars.py
+
+echo "==> Fertig"
+ls -la "$DATA/catalog.json"
+python -c "import json; d=json.load(open('$DATA/catalog.json')); print(f\"    {d['work_count']} Werke, {d['asset_count']} Assets\")"
