@@ -14,5 +14,5 @@
 - Ausgang: `~/CatalogData/werkarchiv/work/ready/{work_id}.ext` (Bilder + MOV + `{id}__frontal.jpg`)
 - Katalog/Sidecar: `~/CatalogData/werkarchiv/catalog.json` (`also_on`, `presentation`, Capture)
 - Review-UI: `python catalog/scripts/review_ui.py` (:8765)
-- Studio (Next.js, Katalog + Projektboard): `cd studio && npm run dev` (:8787) — Tokens `studio/tokens.css`
+- Studio (Next.js localhost): `cd studio && npm run studio` → http://127.0.0.1:8787 — Tokens `studio/tokens.css`
 - Überblick: `catalog/docs/overview.md` · Architektur Studio: `studio/docs/architecture.md`

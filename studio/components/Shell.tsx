@@ -56,6 +56,13 @@ export function Shell({
           })}
         </nav>
         <div className="meta-box">
+          <div style={{ marginBottom: "0.65rem" }}>
+            {info?.catalog_exists ? (
+              <span className="status-pill status-ok">live · localhost</span>
+            ) : (
+              <span className="status-pill status-warn">warte auf catalog.json</span>
+            )}
+          </div>
           <div>
             Motive: <strong>{workCount ?? "—"}</strong>
           </div>
@@ -65,7 +72,7 @@ export function Shell({
           <code>{info?.catalog_path || "—"}</code>
           {info && !info.catalog_exists ? (
             <p style={{ marginTop: "0.75rem", color: "var(--studio-warn)" }}>
-              catalog.json fehlt noch
+              catalog.json fehlt noch — Pipeline laufen lassen oder CATALOG_DATA_ROOT setzen
             </p>
           ) : null}
         </div>

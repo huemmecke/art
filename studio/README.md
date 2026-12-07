@@ -1,25 +1,21 @@
-# Werkarchiv Studio (Next.js)
+# Werkarchiv Studio — echte Localhost-App
 
-Lauffähige App **neben der Website** für:
+Next.js 15 App auf **http://127.0.0.1:8787**
 
-1. **Katalog** — Motive aus `catalog.json`, alle Bilder/Videos, EXIF/Capture, editierbare Meta
-2. **Projektboard** — Phasen, Milestones, Tests, Todos, Learnings, Konstanten, Reports/Tickets
-3. **Design-Tokens** — `tokens.css` (an Website angelehnt, zentral änderbar)
+- Katalog (Motive, Medien, EXIF/Meta editieren → `catalog.json`)
+- Projektboard (Phasen, Milestones, Tests, Todos, Learnings)
+- Design-Tokens: `tokens.css`
 
-Architektur: Cursor-Canvas + `docs/architecture.md`.
-
-## Start (Mac)
+## Mac — starten
 
 ```bash
-cd studio   # bzw. Repo-Root/studio im werkarchiv-Checkout
-export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv
-
-npm install          # einmalig
-npm run dev          # → http://127.0.0.1:8787
-
-# oder Doppelklick:
-open Katalog-studio.command
+cd studio
+export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv   # echte Pipeline-Daten
+npm install                                          # einmalig
+npm run studio                                       # → localhost:8787
 ```
+
+Oder Doppelklick: `Katalog-studio.command` (öffnet den Browser).
 
 Produktion lokal:
 
@@ -27,29 +23,14 @@ Produktion lokal:
 npm run build && npm start
 ```
 
-Optional: `.env.local` mit `CATALOG_DATA_ROOT=...` (siehe `.env.example`).
+Browser: [http://127.0.0.1:8787/katalog](http://127.0.0.1:8787/katalog)
+
+## Voraussetzung
+
+- Node.js 20+ (LTS)
+- `catalog.json` unter `$CATALOG_DATA_ROOT` (sonst leere Motiv-Liste, App läuft trotzdem)
+- Fonts aus `../fonts` (Website-Ordner im Repo)
 
 ## Stack
 
-- Next.js 15 (App Router) + React 19 + TypeScript
-- Route Handlers lesen/schreiben `$CATALOG_DATA_ROOT/catalog.json`
-- Fonts aus dem Website-Ordner `../fonts` via `/site-fonts/...`
-- Plan: `project/plan.yaml`
-
-## Routen
-
-| Pfad | Zweck |
-|---|---|
-| `/katalog` | Motiv-Grid |
-| `/katalog/[id]` | Detail + Meta-Editor |
-| `/projekt` | Board |
-| `/architektur` | Kurzüberblick |
-| `/api/catalog` · `/api/work` · `/api/plan` · `/api/media` | Backend |
-
-## Tokens
-
-Alle Farben/Typo/Abstände: `tokens.css`. Website bleibt in `../styles.css`.
-
-## Legacy
-
-Die frühere Python-Einzelseite liegt unter `legacy/` (Port-kompatible Referenz). Aktiver Einstieg ist Next.js.
+App Router · React 19 · TypeScript · Route Handlers für Dateisystem-Zugriff auf CatalogData.

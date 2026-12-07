@@ -6,7 +6,8 @@
     "dev": "next dev -p 8787 -H 127.0.0.1",
     "build": "next build",
     "start": "next start -p 8787 -H 127.0.0.1",
-    "lint": "next lint"
+    "lint": "next lint",
+    "studio": "node ./scripts/run-local.mjs"
   },
   "dependencies": {
     "js-yaml": "^4.1.0",
