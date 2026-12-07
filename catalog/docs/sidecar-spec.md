@@ -132,8 +132,8 @@ Details: `docs/video-meta.md`. Manuelle Werte bleiben erhalten; Meta nie in den 
 ```
 
 - `also_on` — Gruppenfoto-Verweise (Review-UI / manuell); Pipeline erhält sie  
-- `presentation` — kanonisches Frontalbild (`frontal_extract.py` oder UI)  
-- Datei: `work/ready/{id}__frontal.jpg`  
+- `presentation` — nur aus nahezu frontaler Quelle: entzerren + freistellen  
+- Datei: `work/ready/{id}__frontal.png` (sonst `status: unavailable`)  
 
 Siehe `docs/presentation.md`, `docs/multi-work-photos.md`.
 

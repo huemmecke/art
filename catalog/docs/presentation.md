@@ -1,31 +1,38 @@
 # Präsentation: Frontalbild + Gruppen-Pointer
 
-## Frontalbild (`presentation`)
+## Frontalbild — Regel
 
-Basis für Website, Wechselrahmen, Artprints. **Eine** kanonische Frontalansicht pro Werk.
+Ein echtes Frontalmotiv ist **nicht immer** vorhanden.
+
+1. Quelle muss **möglichst von vorne** fotografiert sein (geringe Perspektiv-Schräge).  
+2. Daraus: **perspektivisch entzerren** auf exaktes Rechteck.  
+3. Dann: **freistellen** (Hintergrund weg, PNG mit Alpha).  
+4. Fehlt eine nahezu frontale Aufnahme → `presentation.status = unavailable`  
+   (keine Schrägaufnahme als Fake-Frontal missbrauchen).
 
 ```json
 "presentation": {
   "frontal_asset_id": "MH-2022-ABCD__frontal",
   "status": "ok",
-  "confidence": 0.82,
+  "confidence": 0.84,
   "source": "auto",
   "needs_review": false,
-  "notes": ""
+  "notes": "entzerrt+freigestellt aus MH-2022-ABCD (skew=0.08)",
+  "metrics": { "skew": 0.08, "cover": 0.55, "fill": 0.94 }
 }
 ```
 
 | `status` | Bedeutung |
 |---|---|
-| `ok` | Frontal abgeleitet oder manuell gesetzt |
-| `needs_review` | Kandidat unsicher — UI prüfen |
-| `unavailable` | Keine sinnvolle Entzerrung möglich |
+| `ok` | Nahezu frontal gefunden, entzerrt, freigestellt |
+| `needs_review` | Grenzfall — in der UI prüfen |
+| `unavailable` | Kein brauchbares Frontalmotiv in den Stills |
 
-Datei: `work/ready/{work_id}__frontal.jpg` (flach).  
-Skript: `catalog/scripts/frontal_extract.py` (OpenCV Quad → Warp).  
-EXIF/Capture vom Quellbild soweit möglich übernehmen; Katalog-Meta bleibt in `catalog.json`.
+Datei: `work/ready/{work_id}__frontal.png`  
+Skript: `python catalog/scripts/frontal_extract.py`  
+Schwellen: `pipeline.yaml` → `presentation.max_perspective_skew` (Default `0.14`).
 
-Manuell in der Review-UI: anderes Still als Frontal markieren (`source: manual`).
+Manuell: Review-UI → Bild wählen → „Frontal“ (`source: manual`).
 
 ## Gruppenfoto-Pointer (`also_on`)
 
@@ -33,12 +40,7 @@ Manuell in der Review-UI: anderes Still als Frontal markieren (`source: manual`)
 "also_on": ["MH-2022-SHEETUID"]
 ```
 
-- Gruppenfoto = eigene `work_id` (wie jedes Werk)
-- Einzelwerk zeigt mit `also_on` auf die Sheet-ID
-- Pflege: Review-UI oder manuell in `catalog.json`
-- Pipeline **erhält** gesetzte Pointer beim Neu-Lauf
-
-Siehe auch `docs/multi-work-photos.md`.
+Siehe `docs/multi-work-photos.md`.
 
 ## Review-UI
 
@@ -46,5 +48,3 @@ Siehe auch `docs/multi-work-photos.md`.
 python catalog/scripts/review_ui.py
 # → http://127.0.0.1:8765
 ```
-
-Sichten, `also_on` setzen, Frontal wählen, Beschreibung/Keywords korrigieren, Capture-Meta lesen.

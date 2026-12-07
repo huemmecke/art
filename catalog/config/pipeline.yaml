@@ -74,3 +74,10 @@ video:
     video_bitrate: 2500k
     max_side: 1280
   keyframe_every_sec: 5
+
+# Frontal: nur nahezu frontale Stills → Entzerrung + Freistellen (PNG)
+# skew 0 = Rechteck in der Bildebene; höher = Schrägsicht → unavailable
+presentation:
+  max_perspective_skew: 0.14
+  min_quad_cover: 0.10
+  min_rect_fill: 0.82
