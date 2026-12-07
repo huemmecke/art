@@ -1,0 +1,41 @@
+{
+  "schema": "huemmecke.catalog/v0",
+  "updated_at": "2026-12-07T18:00:00+01:00",
+  "work_count": 1,
+  "asset_count": 2,
+  "works": [
+    {
+      "work_id": "MH-2022-DEMO0001",
+      "catalog": {
+        "title": "Demo Motiv",
+        "work_group": "CAM",
+        "technique": "Acryl auf Kraftkarton",
+        "description": "Fixture für Studio-Smoke-Test ohne echte Medien.",
+        "keywords": ["demo", "studio"],
+        "language": "de"
+      },
+      "creation_year": { "value": 2022, "source": "manual", "needs_review": false },
+      "technique": { "value": "Acryl auf Kraftkarton", "source": "manual", "needs_review": false },
+      "also_on": [],
+      "capture": {
+        "datetime": "2022-03-15T19:21:38+01:00",
+        "source": "manual",
+        "location": { "lat": 51.5868, "lon": 8.1867, "source": "manual" },
+        "device": { "make": "Apple", "model": "iPhone 11 Pro" }
+      },
+      "presentation": {
+        "frontal_asset_id": null,
+        "status": "unavailable",
+        "source": "fixture",
+        "needs_review": true,
+        "notes": "kein Bild in Fixture"
+      },
+      "members": {
+        "stills": [],
+        "framed": [],
+        "videos": []
+      },
+      "enrichment": { "notes": "Smoke-Fixture" }
+    }
+  ]
+}

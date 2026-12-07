@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Werkarchiv Studio</title>
+  <link rel="stylesheet" href="/static/fonts.css"/>
+  <link rel="stylesheet" href="/static/studio.css"/>
+</head>
+<body>
+  <div class="shell">
+    <aside class="rail">
+      <p class="brand">Werkarchiv <span>Studio</span></p>
+      <p class="tagline">Katalog · Meta · Projektboard</p>
+      <nav class="nav" aria-label="Studio">
+        <button type="button" data-view="catalog" class="active">Katalog</button>
+        <button type="button" data-view="project">Projekt</button>
+        <button type="button" data-view="arch">Architektur</button>
+      </nav>
+      <div class="meta-box">
+        <div>Motive: <strong id="info-count">—</strong></div>
+        <div style="margin-top:0.5rem">Data root</div>
+        <code id="info-root">—</code>
+        <div style="margin-top:0.5rem">catalog.json</div>
+        <code id="info-catalog">—</code>
+        <div style="margin-top:1rem">
+          <button type="button" class="ghost" id="btn-reload">Neu laden</button>
+        </div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <section id="panel-catalog" class="panel active">
+        <div class="toolbar">
+          <input type="search" id="search" placeholder="Filter ID, Titel, Keywords…" autocomplete="off"/>
+          <span class="count" id="catalog-count">0 Motive</span>
+        </div>
+        <div class="grid" id="motif-grid"></div>
+      </section>
+
+      <section id="panel-detail" class="panel">
+        <div class="back">
+          <button type="button" class="ghost" id="btn-back">← alle Motive</button>
+        </div>
+        <h1 id="detail-heading" style="margin:0 0 1rem;font-size:1.4rem;font-weight:500;letter-spacing:-0.02em"></h1>
+        <div class="detail-layout">
+          <div>
+            <div class="media-strip" id="media-strip"></div>
+            <p class="motif-meta">Klick auf ein Medium lädt EXIF/Capture rechts. Frontal-Datei oder Asset-ID im Feld setzen.</p>
+          </div>
+          <div class="editor">
+            <h2>Metadaten</h2>
+            <div class="field">
+              <label>Work-ID</label>
+              <input id="f-id" readonly/>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label>Titel</label>
+                <input id="f-title"/>
+              </div>
+              <div class="field">
+                <label>Jahr</label>
+                <input id="f-year"/>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label>Technik</label>
+                <input id="f-technique"/>
+              </div>
+              <div class="field">
+                <label>Work-Group</label>
+                <input id="f-work-group"/>
+              </div>
+            </div>
+            <div class="field">
+              <label>Beschreibung</label>
+              <textarea id="f-desc"></textarea>
+            </div>
+            <div class="field">
+              <label>Keywords (Komma)</label>
+              <input id="f-keywords"/>
+            </div>
+            <div class="field">
+              <label>also_on (Gruppenfoto-IDs, Komma)</label>
+              <input id="f-also"/>
+            </div>
+            <div class="field">
+              <label>Frontal Asset-ID</label>
+              <input id="f-frontal"/>
+            </div>
+            <div class="field">
+              <label>Notizen</label>
+              <textarea id="f-notes"></textarea>
+            </div>
+
+            <div class="exif-block">
+              <h2 style="font-size:1rem">Gewähltes Medium</h2>
+              <div class="field">
+                <label>Datei / Asset</label>
+                <input id="f-file" readonly/>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label>Aufnahmezeit (editierbar)</label>
+                  <input id="f-datetime"/>
+                </div>
+                <div class="field">
+                  <label>Gerät</label>
+                  <input id="f-camera"/>
+                </div>
+              </div>
+              <div class="field">
+                <label>GPS lat, lon</label>
+                <input id="f-gps" placeholder="51.58, 8.18"/>
+              </div>
+              <label style="font-size:0.72rem;color:var(--studio-ink-soft);text-transform:uppercase;letter-spacing:0.06em">Roh-Meta / EXIF</label>
+              <pre id="exif-json">{}</pre>
+            </div>
+
+            <div class="row" style="display:flex;gap:0.5rem;margin-top:1rem;flex-wrap:wrap">
+              <button type="button" class="primary" id="btn-save">Speichern</button>
+              <button type="button" id="btn-set-frontal">Gewähltes Medium = Frontal</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="panel-project" class="panel"></section>
+
+      <section id="panel-arch" class="panel">
+        <div class="board-section">
+          <h2>Systemarchitektur</h2>
+          <p>
+            Interaktive Planungs-Grafik mit Detailinfos und Erweiterbarkeitspfaden
+            liegt als Cursor-Canvas neben dem Chat (Architektur Werkarchiv).
+            Im Repo: <code>studio/docs/architecture.md</code> und Pipeline-Specs unter
+            <code>catalog/docs/</code>.
+          </p>
+          <div class="lanes" style="margin-top:1.5rem">
+            <div class="lane">
+              <h3>Lokaler Kern (Mac)</h3>
+              <div class="item"><p>Ingest → Cluster → Vision (MLX) → IDs → Frontal → Studio</p></div>
+            </div>
+            <div class="lane">
+              <h3>Daten</h3>
+              <div class="item"><p><code>~/CatalogData/werkarchiv</code> · flat <code>work/ready/</code> · eine <code>catalog.json</code></p></div>
+            </div>
+            <div class="lane">
+              <h3>Erweiterbar</h3>
+              <div class="item"><p>WebP-Ableitungen · Hetzner ohne MLX · Website-Export · Artprints</p></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <div class="flash" id="flash" role="status"></div>
+  <script src="/static/studio.js"></script>
+</body>
+</html>

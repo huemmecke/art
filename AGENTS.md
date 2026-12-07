@@ -13,5 +13,6 @@
 - Eingang: `~/CatalogData/werkarchiv/inbox/`
 - Ausgang: `~/CatalogData/werkarchiv/work/ready/{work_id}.ext` (Bilder + MOV + `{id}__frontal.jpg`)
 - Katalog/Sidecar: `~/CatalogData/werkarchiv/catalog.json` (`also_on`, `presentation`, Capture)
-- Review-UI: `python catalog/scripts/review_ui.py`
-- Überblick: `catalog/docs/overview.md`
+- Review-UI: `python catalog/scripts/review_ui.py` (:8765)
+- Studio (Katalog + Projektboard): `python studio/app.py` (:8787) — Tokens `studio/tokens.css`
+- Überblick: `catalog/docs/overview.md` · Architektur Studio: `studio/docs/architecture.md`
