@@ -1,43 +1,55 @@
-# Werkarchiv Studio
+# Werkarchiv Studio (Next.js)
 
-Backend-UI **neben der Website** für:
+Lauffähige App **neben der Website** für:
 
-1. **Katalog** — Motive aus `catalog.json`, alle Bilder/Videos, EXIF/Capture, editierbare Meta (`also_on`, Frontal, Titel, …)
-2. **Projektboard** — Phasen, Milestones, Testphasen, Todos, Learnings, Konstanten, Reports/Tickets
+1. **Katalog** — Motive aus `catalog.json`, alle Bilder/Videos, EXIF/Capture, editierbare Meta
+2. **Projektboard** — Phasen, Milestones, Tests, Todos, Learnings, Konstanten, Reports/Tickets
 3. **Design-Tokens** — `tokens.css` (an Website angelehnt, zentral änderbar)
 
-Architektur-Grafik: Cursor-Canvas + `docs/architecture.md`.
+Architektur: Cursor-Canvas + `docs/architecture.md`.
 
 ## Start (Mac)
 
 ```bash
-# Data-Root wie Pipeline
+cd studio   # bzw. Repo-Root/studio im werkarchiv-Checkout
 export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv
 
-# Doppelklick oder:
-chmod +x studio/Katalog-studio.command
-open studio/Katalog-studio.command
+npm install          # einmalig
+npm run dev          # → http://127.0.0.1:8787
 
-# oder:
-python3 studio/app.py
-# → http://127.0.0.1:8787
+# oder Doppelklick:
+open Katalog-studio.command
 ```
 
-Benötigt PyYAML (`pip install pyyaml`). Fonts kommen aus dem Website-Ordner `fonts/`.
+Produktion lokal:
+
+```bash
+npm run build && npm start
+```
+
+Optional: `.env.local` mit `CATALOG_DATA_ROOT=...` (siehe `.env.example`).
+
+## Stack
+
+- Next.js 15 (App Router) + React 19 + TypeScript
+- Route Handlers lesen/schreiben `$CATALOG_DATA_ROOT/catalog.json`
+- Fonts aus dem Website-Ordner `../fonts` via `/site-fonts/...`
+- Plan: `project/plan.yaml`
+
+## Routen
+
+| Pfad | Zweck |
+|---|---|
+| `/katalog` | Motiv-Grid |
+| `/katalog/[id]` | Detail + Meta-Editor |
+| `/projekt` | Board |
+| `/architektur` | Kurzüberblick |
+| `/api/catalog` · `/api/work` · `/api/plan` · `/api/media` | Backend |
 
 ## Tokens
 
-Alle Studio-Farben/Typo/Abstände: `studio/tokens.css`.  
-Website bleibt in `styles.css`; Tokens spiegeln `--bg` / `--ink` / `--accent` / Space Grotesk.
+Alle Farben/Typo/Abstände: `tokens.css`. Website bleibt in `../styles.css`.
 
-## API (lokal)
+## Legacy
 
-| Route | Zweck |
-|---|---|
-| `GET /api/catalog` | Werke |
-| `POST /api/work` | Meta speichern |
-| `GET /api/plan` | `project/plan.yaml` |
-| `GET /api/reports` / `tickets` | Repo-Docs |
-| `GET /media?path=` | Datei unter Data-Root |
-
-Die ältere Review-UI (`catalog/scripts/review_ui.py`, Port 8765) bleibt für schnelle Korrekturen; Studio ist die erweiterte Oberfläche.
+Die frühere Python-Einzelseite liegt unter `legacy/` (Port-kompatible Referenz). Aktiver Einstieg ist Next.js.

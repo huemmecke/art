@@ -1,0 +1,24 @@
+{
+  "name": "werkarchiv-studio",
+  "private": true,
+  "version": "0.1.0",
+  "scripts": {
+    "dev": "next dev -p 8787 -H 127.0.0.1",
+    "build": "next build",
+    "start": "next start -p 8787 -H 127.0.0.1",
+    "lint": "next lint"
+  },
+  "dependencies": {
+    "js-yaml": "^4.1.0",
+    "next": "^15.5.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "typescript": "^5.8.0"
+  }
+}

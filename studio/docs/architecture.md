@@ -14,7 +14,7 @@ Interaktive Variante: Cursor-Canvas „Architektur Werkarchiv“ (neben dem Chat
                     ▼                            ▼                ▼
              ┌────────────┐              ┌─────────────┐   ┌─────────────┐
              │ Studio UI  │              │ Review UI   │   │ Website /   │
-             │ :8787      │              │ :8765       │   │ Artprints   │
+             │ Next :8787 │              │ :8765       │   │ Artprints   │
              └────────────┘              └─────────────┘   └─────────────┘
 ```
 
@@ -41,6 +41,6 @@ Interaktive Variante: Cursor-Canvas „Architektur Werkarchiv“ (neben dem Chat
 ## Erweiterbarkeit
 
 1. Neue Pipeline-Stufe = Script + Ticket + optional Phase in `studio/project/plan.yaml`
-2. Neue Studio-Views = Panel in `studio/index.html` + Route in `app.py`
+2. Neue Studio-Views = Page unter `studio/app/` + ggf. Route Handler
 3. Server-Pfad: alles außer MLX-Vision; Vision bleibt Mac oder später CUDA
 4. Website konsumiert später Export/Ableitungen, nicht die Roh-Inbox

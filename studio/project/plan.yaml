@@ -117,11 +117,11 @@ learnings:
 todos:
   - id: TD-STUDIO
     phase: P4
-    status: in_progress
-    title: Studio-UI Motiv/Detail/Meta live an CatalogData
+    status: done
+    title: Studio Next.js Motiv/Detail/Meta live an CatalogData
   - id: TD-BOARD-UI
     phase: P4
-    status: in_progress
+    status: done
     title: Projektboard mit Phases/Tickets/Learnings in Studio
   - id: TD-ORB-SHEET
     phase: P3

@@ -1,0 +1,62 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+export const STUDIO_ROOT = path.resolve(process.cwd());
+export const REPO_ROOT = path.resolve(STUDIO_ROOT, "..");
+export const PLAN_PATH = path.join(STUDIO_ROOT, "project", "plan.yaml");
+export const REPORTS_DIR = path.join(REPO_ROOT, "catalog", "docs", "reports");
+export const TICKETS_DIR = path.join(REPO_ROOT, "catalog", "board", "tickets");
+export const FONTS_DIR = path.join(REPO_ROOT, "fonts");
+export const PIPELINE_CONFIG = path.join(REPO_ROOT, "catalog", "config", "pipeline.yaml");
+
+function expandUser(p: string): string {
+  if (p.startsWith("~/")) return path.join(os.homedir(), p.slice(2));
+  if (p === "~") return os.homedir();
+  return p;
+}
+
+export function resolveDataRoot(): string {
+  const env = process.env.CATALOG_DATA_ROOT;
+  if (env) return path.resolve(expandUser(env));
+
+  // Match pipeline.yaml default when env unset.
+  let configured = "~/CatalogData";
+  try {
+    const raw = fs.readFileSync(PIPELINE_CONFIG, "utf8");
+    const m = raw.match(/^\s*data_root:\s*(.+)$/m);
+    if (m) configured = m[1].replace(/#.*$/, "").trim().replace(/^["']|["']$/g, "");
+  } catch {
+    /* optional */
+  }
+  let root = path.resolve(expandUser(configured));
+  // Prefer werkarchiv subfolder when present (common Mac layout).
+  if (
+    fs.existsSync(path.join(root, "werkarchiv", "catalog.json")) &&
+    !fs.existsSync(path.join(root, "catalog.json"))
+  ) {
+    root = path.join(root, "werkarchiv");
+  } else if (
+    fs.existsSync(path.join(root, "werkarchiv")) &&
+    !fs.existsSync(path.join(root, "catalog.json"))
+  ) {
+    root = path.join(root, "werkarchiv");
+  }
+  return root;
+}
+
+export function resolveCatalogPath(dataRoot?: string): string {
+  if (process.env.CATALOG_JSON) {
+    return path.resolve(expandUser(process.env.CATALOG_JSON));
+  }
+  return path.join(dataRoot || resolveDataRoot(), "catalog.json");
+}
+
+export function assertInside(root: string, candidate: string): string | null {
+  const resolved = path.resolve(candidate);
+  const rootResolved = path.resolve(root);
+  if (resolved !== rootResolved && !resolved.startsWith(rootResolved + path.sep)) {
+    return null;
+  }
+  return resolved;
+}
