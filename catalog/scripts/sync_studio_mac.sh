@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Holt studio/ (+ fonts/) vom PR-Branch in den lokalen werkarchiv-Ordner.
+# Für Mac-Layouts ohne .git (nur catalog/ via älterem Install).
+#
+# Aufruf aus dem Project-Root (…/werkarchiv):
+#   bash catalog/scripts/sync_studio_mac.sh
+set -euo pipefail
+
+REPO_URL="${CATALOG_REPO_URL:-https://github.com/huemmecke/art.git}"
+BRANCH="${CATALOG_BRANCH:-cursor/catalog-pipeline-board-de5c}"
+REF="${CATALOG_STUDIO_REF:-$BRANCH}"
+
+if [[ -d "$PWD/catalog" ]]; then
+  ROOT="$PWD"
+elif [[ -d "$PWD/../catalog" && -f "$PWD/package.json" ]]; then
+  ROOT="$(cd "$PWD/.." && pwd)"
+else
+  echo "Fehler: bitte im werkarchiv-Root ausführen (erwarte catalog/)." >&2
+  echo "Aktuell: $PWD" >&2
+  exit 1
+fi
+
+[[ "$(uname -s)" == "Darwin" ]] || [[ -n "${ALLOW_NON_DARWIN:-}" ]] || {
+  echo "Hinweis: Script ist für macOS gedacht (ALLOW_NON_DARWIN=1 zum Erzwingen)." >&2
+}
+
+command -v git >/dev/null 2>&1 || { echo "git fehlt." >&2; exit 1; }
+
+copy_tree() {
+  local src="$1" dest="$2"
+  mkdir -p "$dest"
+  if command -v rsync >/dev/null 2>&1; then
+    rsync -a --delete --exclude node_modules --exclude .next --exclude '.DS_Store' "$src" "$dest"
+  else
+    # Fallback ohne rsync (z. B. minimale Linux-VMs)
+    find "$dest" -mindepth 1 -maxdepth 1 ! -name node_modules ! -name .next -exec rm -rf {} +
+    cp -a "$src". "$dest/"
+  fi
+}
+
+echo "==> Project root: $ROOT"
+echo "==> Quelle: $REPO_URL @ $REF"
+
+tmp="$(mktemp -d)"
+cleanup() { rm -rf "$tmp"; }
+trap cleanup EXIT
+
+# Shallow clone — nur Branch-Tip bzw. REF
+if git ls-remote --heads "$REPO_URL" "$REF" >/dev/null 2>&1; then
+  git clone --branch "$REF" --single-branch --depth 1 "$REPO_URL" "$tmp/art"
+else
+  # REF ist vermutlich ein Commit-SHA
+  git clone --filter=blob:none --no-checkout "$REPO_URL" "$tmp/art"
+  git -C "$tmp/art" fetch --depth 1 origin "$REF"
+  git -C "$tmp/art" checkout "$REF"
+fi
+
+if [[ ! -f "$tmp/art/studio/package.json" ]]; then
+  echo "FEHLER: studio/package.json fehlt in $REF" >&2
+  exit 1
+fi
+
+mkdir -p "$ROOT/studio" "$ROOT/fonts"
+copy_tree "$tmp/art/studio/" "$ROOT/studio/"
+if command -v rsync >/dev/null 2>&1; then
+  rsync -a "$tmp/art/fonts/" "$ROOT/fonts/"
+else
+  cp -a "$tmp/art/fonts/." "$ROOT/fonts/"
+fi
+
+chmod +x "$ROOT/studio/Katalog-studio.command" 2>/dev/null || true
+
+echo
+echo "OK: studio/ und fonts/ aktualisiert"
+echo "Start:"
+echo "  cd \"$ROOT/studio\""
+echo "  export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv"
+echo "  npm install"
+echo "  npm run studio"
+echo "→ http://127.0.0.1:8787/katalog"

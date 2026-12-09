@@ -10,6 +10,7 @@ Lokale Pipeline auf dem Mac Mini für Fotos und Videos der Werke (Martin Hümmec
 | Medien (flach) | `~/CatalogData/werkarchiv/work/ready/{id}.ext` |
 | Modelle (Qwen) | `~/CatalogModels/…` |
 | Code | iCloud `…/werkarchiv/catalog/` (sync vom GitHub-PR) |
+| Studio UI (Next.js) | iCloud `…/werkarchiv/studio/` → `npm run studio` → :8787 |
 | Apple-Album → Desktop (optional) | siehe [apple-photos-export.md](apple-photos-export.md) (`Art_Studio`) |
 
 **Dateiname = ID only.** Titel, Keywords, Datum, GPS, `also_on`, Frontal → nur JSON.
@@ -34,6 +35,8 @@ Pointer Gruppenfoto: `also_on` (manuell / Review-UI).
 | Aktion | Befehl / Datei |
 |---|---|
 | Scripts aktualisieren | `export CATALOG_SCRIPTS_REF=…` + `sync_scripts_mac.sh` |
+| Studio UI nachziehen | `bash catalog/scripts/sync_studio_mac.sh` (siehe [../studio/README.md](../../studio/README.md)) |
+| Studio starten | `cd studio && export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv && npm run studio` → :8787 |
 | Voller Reset | `bash catalog/scripts/reset_and_rerun.sh` oder `Katalog-reset-starten.command` |
 | Inkrementell | `Katalog-starten.command` |
 | Sichten/Korrigieren | `python catalog/scripts/review_ui.py` → http://127.0.0.1:8765 |

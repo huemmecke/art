@@ -38,10 +38,32 @@ else
   else
     tmp="$(mktemp -d)"
     git clone --branch "$REPO_BRANCH" --single-branch "$REPO_URL" "$tmp/art"
-    # catalog + relevante Dateien übernehmen
+    # catalog + Studio + Fonts übernehmen (kein volles .git nötig)
     rsync -a "$tmp/art/catalog/" "$PROJECT_ROOT/catalog/"
+    rsync -a --delete --exclude node_modules --exclude .next \
+      "$tmp/art/studio/" "$PROJECT_ROOT/studio/"
+    rsync -a "$tmp/art/fonts/" "$PROJECT_ROOT/fonts/"
     cp -f "$tmp/art/.gitignore" "$PROJECT_ROOT/.gitignore" 2>/dev/null || true
     rm -rf "$tmp"
+  fi
+fi
+
+# Studio nachziehen, falls Install früher nur catalog/ hatte
+if [[ ! -f studio/package.json ]]; then
+  log "Studio fehlt — hole studio/ + fonts/ vom Branch…"
+  if [[ -f catalog/scripts/sync_studio_mac.sh ]]; then
+    bash catalog/scripts/sync_studio_mac.sh || warn "Studio-Sync fehlgeschlagen"
+  else
+    tmp_studio="$(mktemp -d)"
+    if git clone --branch "$REPO_BRANCH" --single-branch --depth 1 "$REPO_URL" "$tmp_studio/art"; then
+      rsync -a --delete --exclude node_modules --exclude .next \
+        "$tmp_studio/art/studio/" "$PROJECT_ROOT/studio/"
+      rsync -a "$tmp_studio/art/fonts/" "$PROJECT_ROOT/fonts/"
+      ok "studio/ + fonts/ übernommen"
+    else
+      warn "Studio-Clone fehlgeschlagen — später: siehe studio/README.md"
+    fi
+    rm -rf "$tmp_studio"
   fi
 fi
 
@@ -51,6 +73,8 @@ if [[ ! -f catalog/scripts/bootstrap_mac.sh ]]; then
 fi
 
 chmod +x catalog/scripts/bootstrap_mac.sh
+chmod +x catalog/scripts/sync_studio_mac.sh 2>/dev/null || true
+chmod +x studio/Katalog-studio.command 2>/dev/null || true
 
 cat > "$PROJECT_ROOT/catalog/config/local-paths.env" <<EOF
 # Generiert $(date -u +%Y-%m-%dT%H:%MZ)
