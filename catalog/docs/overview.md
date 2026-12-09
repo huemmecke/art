@@ -10,6 +10,7 @@ Lokale Pipeline auf dem Mac Mini für Fotos und Videos der Werke (Martin Hümmec
 | Medien (flach) | `~/CatalogData/werkarchiv/work/ready/{id}.ext` |
 | Modelle (Qwen) | `~/CatalogModels/…` |
 | Code | iCloud `…/werkarchiv/catalog/` (sync vom GitHub-PR) |
+| Apple-Album → Desktop (optional) | siehe [apple-photos-export.md](apple-photos-export.md) (`Art_Studio`) |
 
 **Dateiname = ID only.** Titel, Keywords, Datum, GPS, `also_on`, Frontal → nur JSON.
 

@@ -15,7 +15,8 @@ Persönliche Pipeline für Fotos und Timelapses auf dem Mac Mini.
 - **Mehrfach-Fotos / Pointer:** [docs/multi-work-photos.md](docs/multi-work-photos.md)
 - **Frontal / Präsentation:** [docs/presentation.md](docs/presentation.md)
 - **Reports:** [docs/reports/](docs/reports/)
-- **Studio UI (Next.js, Motiv/Meta + Projektboard):** [../studio/README.md](../studio/README.md) → `npm run dev` → `http://127.0.0.1:8787`
+- **Studio UI (Next.js, Motiv/Meta + Projektboard):** [../studio/README.md](../studio/README.md) → `npm run studio` → `http://127.0.0.1:8787`
+- **Apple Fotos / Album-Export (osxphotos):** [docs/apple-photos-export.md](docs/apple-photos-export.md)
 
 ## Mac Mini (empfohlen)
 ```bash

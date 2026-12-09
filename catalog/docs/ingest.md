@@ -10,6 +10,7 @@ source catalog/config/local-paths.env
 source catalog/.venv/bin/activate
 
 # Dateien nach ~/CatalogData/werkarchiv/inbox/ legen, dann:
+# (z. B. aus Fotos-Album Art_Studio — siehe docs/apple-photos-export.md)
 python catalog/scripts/ingest.py
 python catalog/scripts/ingest.py --dry-run
 python catalog/scripts/ingest.py --move          # statt kopieren
