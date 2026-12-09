@@ -60,7 +60,7 @@ if [[ ! -f "$tmp/art/studio/package.json" ]]; then
   exit 1
 fi
 
-mkdir -p "$ROOT/studio" "$ROOT/fonts"
+mkdir -p "$ROOT/studio" "$ROOT/fonts" "$ROOT/scripts"
 copy_tree "$tmp/art/studio/" "$ROOT/studio/"
 if command -v rsync >/dev/null 2>&1; then
   rsync -a "$tmp/art/fonts/" "$ROOT/fonts/"
@@ -68,13 +68,17 @@ else
   cp -a "$tmp/art/fonts/." "$ROOT/fonts/"
 fi
 
-chmod +x "$ROOT/studio/Katalog-studio.command" 2>/dev/null || true
+# Root-Launcher: npm run studio vom werkarchiv-Ordner
+cp -f "$tmp/art/package.json" "$ROOT/package.json"
+cp -f "$tmp/art/scripts/start-studio.mjs" "$ROOT/scripts/start-studio.mjs"
+cp -f "$tmp/art/Katalog-studio.command" "$ROOT/Katalog-studio.command"
+chmod +x "$ROOT/scripts/start-studio.mjs" "$ROOT/Katalog-studio.command" \
+  "$ROOT/studio/Katalog-studio.command" 2>/dev/null || true
 
 echo
-echo "OK: studio/ und fonts/ aktualisiert"
-echo "Start:"
-echo "  cd \"$ROOT/studio\""
-echo "  export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv"
-echo "  npm install"
+echo "OK: studio/, fonts/ und Root-Launcher aktualisiert"
+echo "Start (sofort):"
+echo "  cd \"$ROOT\""
 echo "  npm run studio"
+echo "oder Doppelklick: Katalog-studio.command"
 echo "→ http://127.0.0.1:8787/katalog"

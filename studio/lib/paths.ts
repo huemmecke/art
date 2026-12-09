@@ -16,9 +16,23 @@ function expandUser(p: string): string {
   return p;
 }
 
+function ensureFixtureCatalog(): string {
+  const fixtures = path.join(STUDIO_ROOT, "fixtures");
+  const catalog = path.join(fixtures, "catalog.json");
+  const sample = path.join(fixtures, "sample-catalog.json");
+  if (!fs.existsSync(catalog) && fs.existsSync(sample)) {
+    fs.copyFileSync(sample, catalog);
+  }
+  return fixtures;
+}
+
 export function resolveDataRoot(): string {
   const env = process.env.CATALOG_DATA_ROOT;
   if (env) return path.resolve(expandUser(env));
+
+  if (process.env.STUDIO_DEMO === "1" || process.env.STUDIO_DEMO === "true") {
+    return ensureFixtureCatalog();
+  }
 
   // Match pipeline.yaml default when env unset.
   let configured = "~/CatalogData";
@@ -41,6 +55,12 @@ export function resolveDataRoot(): string {
     !fs.existsSync(path.join(root, "catalog.json"))
   ) {
     root = path.join(root, "werkarchiv");
+  }
+
+  // Cloud / Claude web app / frische Mac-Box: Demo-Fixtures statt leerer UI
+  if (!fs.existsSync(path.join(root, "catalog.json"))) {
+    const fixtures = ensureFixtureCatalog();
+    if (fs.existsSync(path.join(fixtures, "catalog.json"))) return fixtures;
   }
   return root;
 }

@@ -15,3 +15,5 @@ catalog/.venv/
 .venv/
 studio/node_modules/
 studio/.next/
+studio/fixtures/catalog.json
+node_modules/

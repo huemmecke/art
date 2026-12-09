@@ -36,7 +36,7 @@ Pointer Gruppenfoto: `also_on` (manuell / Review-UI).
 |---|---|
 | Scripts aktualisieren | `export CATALOG_SCRIPTS_REF=…` + `sync_scripts_mac.sh` |
 | Studio UI nachziehen | `bash catalog/scripts/sync_studio_mac.sh` (siehe [../studio/README.md](../../studio/README.md)) |
-| Studio starten | `cd studio && export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv && npm run studio` → :8787 |
+| Studio starten | im Projektroot: `npm run studio` oder Doppelklick `Katalog-studio.command` → :8787 |
 | Voller Reset | `bash catalog/scripts/reset_and_rerun.sh` oder `Katalog-reset-starten.command` |
 | Inkrementell | `Katalog-starten.command` |
 | Sichten/Korrigieren | `python catalog/scripts/review_ui.py` → http://127.0.0.1:8765 |

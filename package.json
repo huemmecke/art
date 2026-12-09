@@ -1,0 +1,14 @@
+{
+  "name": "werkarchiv",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Werkarchiv — Katalog-Pipeline + Studio (Next.js)",
+  "scripts": {
+    "studio": "node ./scripts/start-studio.mjs",
+    "studio:sync": "bash ./catalog/scripts/sync_studio_mac.sh",
+    "studio:ensure": "node ./scripts/start-studio.mjs --ensure-only"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
