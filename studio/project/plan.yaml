@@ -1,6 +1,6 @@
 # Werkarchiv / Katalog — Projektplan (Sequenz, keine Kalender-Schätzungen)
 project: werkarchiv-catalog
-updated: '2026-12-07'
+updated: '2026-12-09'
 north_star: >
   Rohmedien → stabile MH-IDs + catalog.json → Frontal/Ableitungen →
   Review-UI → Website/Artprints. Meta nie im Dateinamen.
@@ -80,9 +80,10 @@ test_phases:
       - frontal nur bei niedrigem Skew sonst unavailable
   - id: T-REVIEW
     title: Review/Studio UI
-    status: planned
+    status: active
     checks:
-      - Motiv-Liste lädt catalog.json
+      - Motiv-Liste lädt catalog.json unter CatalogData
+      - Ready-Medien aus work/ready/ sichtbar
       - Meta speichern persistiert
       - also_on und Frontal manuell setzbar
   - id: T-SERVER
@@ -113,6 +114,19 @@ learnings:
     date: '2026-12-07'
     title: Frontal nur von vorne
     text: Schrägaufnahmen nicht zum Frontal verbiegen — Skew-Gate + Freistellen.
+  - id: L6
+    date: '2026-12-09'
+    title: iCloud-werkarchiv ohne .git
+    text: >
+      git pull scheitert oft; studio/ via sync_studio_mac.sh / Clone+rsync.
+      Studio braucht CATALOG_DATA_ROOT für echte Motive (sonst Demo-Fixture).
+      zsh: keine Paste-Kommentare mit 1).
+  - id: L7
+    date: '2026-12-09'
+    title: Port 8787 + Lockfiles
+    text: >
+      Altprozess mit kill -9 freimachen; Next outputFileTracingRoot=studio/
+      gegen falsches ~/package-lock.json.
 
 todos:
   - id: TD-STUDIO
@@ -123,6 +137,18 @@ todos:
     phase: P4
     status: done
     title: Projektboard mit Phases/Tickets/Learnings in Studio
+  - id: TD-MAC-DOCS
+    phase: P4
+    status: done
+    title: Mac-Neustart + Fotos-Export-Befehle dokumentiert/skriptiert
+  - id: TD-SMOKE-CATALOG
+    phase: P4
+    status: todo
+    title: Studio Meta-Edit Smoke gegen echte catalog.json (T020)
+  - id: TD-PHOTOS-INBOX
+    phase: P1
+    status: todo
+    title: Art_Studio-Export → inbox → Pipeline wenn Export fertig
   - id: TD-ORB-SHEET
     phase: P3
     status: todo

@@ -2,7 +2,9 @@
 
 Ausgewählte Alben aus der **Fotos**-App auf dem Mac Mini exportieren, ohne die ganze Mediathek lokal zu spiegeln.
 
-## Zielordner (aktuell)
+**zsh:** Keine Paste-Kommentare mit `1)` — sonst `parse error near ')'`. Nur nackte Befehle.
+
+## Zielordner
 
 | Was | Pfad |
 |---|---|
@@ -10,20 +12,31 @@ Ausgewählte Alben aus der **Fotos**-App auf dem Mac Mini exportieren, ohne die 
 | Export-Ziel | `/Users/martinhuemmecke/Desktop/art/art-studio` |
 | Pipeline-Inbox (danach) | `~/CatalogData/werkarchiv/inbox/` |
 
-iCloud: Es reicht, Originale **für den Export** nachzuladen (`--download-missing`). Einstellung „Originale auf diesen Mac laden“ ist nicht nötig.
+iCloud: Originale nur für den Export nachladen (`--download-missing`). „Originale auf diesen Mac laden“ ist nicht nötig.
+
+## Schnell: gespeichertes Skript
+
+Aus dem werkarchiv-Root:
+
+```bash
+bash catalog/scripts/export_art_studio_photos.sh
+```
+
+Varianten:
+
+```bash
+bash catalog/scripts/export_art_studio_photos.sh update
+bash catalog/scripts/export_art_studio_photos.sh full
+bash catalog/scripts/export_art_studio_photos.sh uuid
+```
+
+Doppelklick: `catalog/Katalog-fotos-export.command`  
+(`update` = fehlende nachziehen, `full` = erstlaufähnlich, `uuid` = eindeutige Dateinamen)
 
 ## Einmalig: osxphotos installieren
 
-Keine Kommentarzeilen mit `1)` in zsh pasten (sonst `parse error near ')'`). Befehle **einzeln**:
-
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
-```
-
-Der Download der `uv`-Binary kann länger dauern und ohne Fortschrittsbalken wirken — warten oder mit Progress:
-
-```bash
-curl -L --progress-bar https://astral.sh/uv/install.sh | sh
 ```
 
 ```bash
@@ -38,14 +51,14 @@ uv tool install --python 3.13 osxphotos
 osxphotos --version
 ```
 
-Falls `osxphotos` nicht gefunden wird:
+Falls nicht gefunden:
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
 osxphotos --version
 ```
 
-Alternative ohne uv:
+Alternative:
 
 ```bash
 brew tap RhetTbull/osxphotos
@@ -54,23 +67,9 @@ brew install osxphotos
 
 Beim ersten Lauf: macOS-Dialog **Fotos-Zugriff** erlauben.
 
-## Album exportieren
+## Album exportieren — Terminalbefehle
 
-```bash
-osxphotos export /Users/martinhuemmecke/Desktop/art/art-studio \
-  --album "Art_Studio" \
-  --skip-edited \
-  --download-missing \
-  --verbose
-```
-
-Bei ~900 Dateien + iCloud kann das lange dauern; `--verbose` sollte fortlaufend `(n/948)` o. ä. zeigen.
-
-### Bereits vorhandene Dateien („File exists“)
-
-Fehler wie *couldn’t be copied … because an item with the same name already exists* bedeuten: die Datei liegt schon im Ziel (z. B. früherer Teil-Export). Unkritisch.
-
-Lauf zu Ende bringen oder mit Update nur Fehlende nachziehen:
+### Standard / Fortsetzen (empfohlen)
 
 ```bash
 osxphotos export /Users/martinhuemmecke/Desktop/art/art-studio \
@@ -81,7 +80,17 @@ osxphotos export /Users/martinhuemmecke/Desktop/art/art-studio \
   --verbose
 ```
 
-Wenn zwei verschiedene Assets denselben `IMG_….HEIC`-Namen haben:
+### Erster Lauf ohne --update
+
+```bash
+osxphotos export /Users/martinhuemmecke/Desktop/art/art-studio \
+  --album "Art_Studio" \
+  --skip-edited \
+  --download-missing \
+  --verbose
+```
+
+### Namenskollisionen (UUID im Dateinamen)
 
 ```bash
 osxphotos export /Users/martinhuemmecke/Desktop/art/art-studio \
@@ -99,24 +108,24 @@ ls /Users/martinhuemmecke/Desktop/art/art-studio | wc -l
 open /Users/martinhuemmecke/Desktop/art/art-studio
 ```
 
-## Weiter in die Katalog-Pipeline
+Hinweise: „File exists“ = Datei schon im Ziel (unkritisch). Bei ~900 Dateien + iCloud lange Laufzeit; `--verbose` zeigt `(n/948)`.
 
-Inhalt nach der Inbox kopieren (oder verschieben), dann Ingest:
+## Weiter in die Katalog-Pipeline
 
 ```bash
 cp -n /Users/martinhuemmecke/Desktop/art/art-studio/* ~/CatalogData/werkarchiv/inbox/
-# oder gezielt nur neue Dateien
+```
 
+```bash
 cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
 source catalog/config/local-paths.env
 source catalog/.venv/bin/activate
 python catalog/scripts/ingest.py
 ```
 
-Details: [ingest.md](ingest.md), [overview.md](overview.md).
+Details: [ingest.md](ingest.md), [overview.md](overview.md), [mac-quickstart.md](mac-quickstart.md).
 
 ## Manuell ohne Terminal
 
-In Fotos: Album öffnen → auswählen → **Original herunterladen** →  
-**Ablage → Exportieren → Unveränderte Originale** → Zielordner.  
-Weniger geeignet für große Alben; oft werden nur lokal vorhandene Originale exportiert.
+In Fotos: Album → **Original herunterladen** → **Ablage → Exportieren → Unveränderte Originale**.  
+Weniger geeignet für große Alben.

@@ -14,5 +14,15 @@
 - Ausgang: `~/CatalogData/werkarchiv/work/ready/{work_id}.ext` (Bilder + MOV + `{id}__frontal.jpg`)
 - Katalog/Sidecar: `~/CatalogData/werkarchiv/catalog.json` (`also_on`, `presentation`, Capture)
 - Review-UI: `python catalog/scripts/review_ui.py` (:8765)
-- Studio (Next.js): Projektroot `npm run studio` (holt `studio/` bei Bedarf) → http://127.0.0.1:8787 — Tokens `studio/tokens.css`; Demo-Fixtures wenn kein CatalogData
+- Studio (Next.js): `…/werkarchiv/studio` + `CATALOG_DATA_ROOT=~/CatalogData/werkarchiv` → `npm run studio` → http://127.0.0.1:8787
+- Apple Fotos Export: `bash catalog/scripts/export_art_studio_photos.sh` · Docs `catalog/docs/apple-photos-export.md`
+- Neustart / Cheat-Sheet: Root-`README.md`, `catalog/docs/mac-quickstart.md`
+- Stand Weiterarbeit: `catalog/docs/reports/2026-12-09-studio-localhost.md`
 - Überblick: `catalog/docs/overview.md` · Architektur Studio: `studio/docs/architecture.md`
+
+## Mac-Layout für Agents
+
+- iCloud-`werkarchiv` ist oft **kein** Git-Clone (`git pull` scheitert). Code kommt von Branch `cursor/catalog-pipeline-board-de5c` via `sync_studio_mac.sh` / Clone+rsync.
+- Echte Motive nur lokal mit `CATALOG_DATA_ROOT`; ohne `catalog.json` → Demo-Fixture.
+- zsh: keine Paste-Kommentare mit `1)` (parse error).
+- PR: https://github.com/huemmecke/art/pull/8

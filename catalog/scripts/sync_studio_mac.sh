@@ -68,12 +68,22 @@ else
   cp -a "$tmp/art/fonts/." "$ROOT/fonts/"
 fi
 
-# Root-Launcher: npm run studio vom werkarchiv-Ordner
+# Root-Launcher + Docs + Foto-Export-Skript
 cp -f "$tmp/art/package.json" "$ROOT/package.json"
+cp -f "$tmp/art/README.md" "$ROOT/README.md"
+cp -f "$tmp/art/AGENTS.md" "$ROOT/AGENTS.md" 2>/dev/null || true
 cp -f "$tmp/art/scripts/start-studio.mjs" "$ROOT/scripts/start-studio.mjs"
 cp -f "$tmp/art/Katalog-studio.command" "$ROOT/Katalog-studio.command"
+mkdir -p "$ROOT/catalog/scripts" "$ROOT/catalog/docs"
+cp -f "$tmp/art/catalog/scripts/export_art_studio_photos.sh" "$ROOT/catalog/scripts/" 2>/dev/null || true
+cp -f "$tmp/art/catalog/scripts/sync_studio_mac.sh" "$ROOT/catalog/scripts/" 2>/dev/null || true
+cp -f "$tmp/art/catalog/Katalog-fotos-export.command" "$ROOT/catalog/" 2>/dev/null || true
+cp -f "$tmp/art/catalog/docs/apple-photos-export.md" "$ROOT/catalog/docs/" 2>/dev/null || true
+cp -f "$tmp/art/catalog/docs/mac-quickstart.md" "$ROOT/catalog/docs/" 2>/dev/null || true
 chmod +x "$ROOT/scripts/start-studio.mjs" "$ROOT/Katalog-studio.command" \
-  "$ROOT/studio/Katalog-studio.command" 2>/dev/null || true
+  "$ROOT/studio/Katalog-studio.command" \
+  "$ROOT/catalog/scripts/export_art_studio_photos.sh" \
+  "$ROOT/catalog/Katalog-fotos-export.command" 2>/dev/null || true
 
 echo
 echo "OK: studio/, fonts/ und Root-Launcher aktualisiert"

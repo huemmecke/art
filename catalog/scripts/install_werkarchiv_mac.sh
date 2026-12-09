@@ -103,22 +103,33 @@ log "Starte bootstrap_mac.sh ${BOOT_ARGS[*]:-}"
 source "$PROJECT_ROOT/catalog/.venv/bin/activate"
 python "$PROJECT_ROOT/catalog/scripts/board.py" report || true
 
-cat > "$PROJECT_ROOT/README.md" <<EOF
+# README aus Repo übernehmen, falls vorhanden — sonst Kurzfassung
+if [[ -f "$PROJECT_ROOT/studio/../README.md" ]] && grep -q "Werkarchiv" "$PROJECT_ROOT/README.md" 2>/dev/null; then
+  ok "README.md vorhanden"
+else
+  cat > "$PROJECT_ROOT/README.md" <<EOF
 # Werkarchiv (lokal)
 
 Projektroot: \`$PROJECT_ROOT\`
 
+Studio:
+\`\`\`bash
+cd "$PROJECT_ROOT/studio"
+export CATALOG_DATA_ROOT=$DATA_ROOT
+npm run studio
+\`\`\`
+
+Pipeline:
 \`\`\`bash
 source catalog/config/local-paths.env
 source catalog/.venv/bin/activate
 python catalog/scripts/board.py next
-./catalog/scripts/bootstrap_mac.sh --doctor
 \`\`\`
 
-- Medien: \`$DATA_ROOT/inbox\`
-- Modelle: \`$MODEL_ROOT\`
-- Docs: \`catalog/docs/mac-setup.md\`
+Fotos-Export: \`bash catalog/scripts/export_art_studio_photos.sh\`
+Docs: \`catalog/docs/mac-quickstart.md\` · \`catalog/docs/apple-photos-export.md\`
 EOF
+fi
 
 cat <<EOF
 
