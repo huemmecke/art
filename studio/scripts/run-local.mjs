@@ -7,13 +7,14 @@
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const studioRoot = path.resolve(__dirname, "..");
-const port = process.env.STUDIO_PORT || "8787";
+const port = Number(process.env.STUDIO_PORT || "8787");
 const host = "127.0.0.1";
 const url = `http://${host}:${port}`;
 
@@ -30,6 +31,12 @@ process.env.CATALOG_DATA_ROOT = dataRoot;
 const catalogPath = process.env.CATALOG_JSON
   ? expandHome(process.env.CATALOG_JSON)
   : path.join(dataRoot, "catalog.json");
+
+function sleep(ms) {
+  spawnSync(process.execPath, ["-e", `Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,${ms})`], {
+    stdio: "ignore",
+  });
+}
 
 function fetchInfo() {
   return new Promise((resolve) => {
@@ -52,26 +59,44 @@ function fetchInfo() {
   });
 }
 
-function freePort() {
-  if (process.platform === "darwin" || process.platform === "linux") {
-    const r = spawnSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"], {
-      encoding: "utf8",
+function listListenerPids() {
+  const r = spawnSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"], {
+    encoding: "utf8",
+  });
+  return (r.stdout || "")
+    .split(/\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .filter((pid) => pid !== String(process.pid));
+}
+
+function portFree() {
+  return new Promise((resolve) => {
+    const srv = net.createServer();
+    srv.once("error", () => resolve(false));
+    srv.once("listening", () => {
+      srv.close(() => resolve(true));
     });
-    const pids = (r.stdout || "")
-      .split(/\s+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
+    srv.listen(port, host);
+  });
+}
+
+function freePort() {
+  if (process.platform !== "darwin" && process.platform !== "linux") return;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const pids = listListenerPids();
+    if (!pids.length) return;
     for (const pid of pids) {
-      if (pid === String(process.pid)) continue;
-      console.log(`==> Port ${port} belegt (PID ${pid}) — beende alten Prozess…`);
+      console.log(`==> Port ${port} belegt (PID ${pid}) — kill…`);
       try {
-        process.kill(Number(pid), "SIGTERM");
+        process.kill(Number(pid), attempt < 2 ? "SIGTERM" : "SIGKILL");
       } catch {
-        /* already gone */
+        /* gone */
       }
+      // Parent shell sometimes holds child node — also kill process group via kill -9
+      spawnSync("kill", ["-9", pid], { stdio: "ignore" });
     }
-    // kurz warten
-    spawnSync("sleep", ["0.4"]);
+    sleep(400);
   }
 }
 
@@ -92,12 +117,21 @@ async function main() {
       path.resolve(info.catalog_path || "") === path.resolve(catalogPath);
     if (same) {
       console.log(`==> Studio läuft bereits mit diesem Data-Root → ${url}/katalog`);
+      console.log("    (Browser öffnen; kein zweiter Server nötig)");
       process.exit(0);
     }
+  }
+
+  freePort();
+  if (!(await portFree())) {
     freePort();
-  } else {
-    // Port kann belegt sein ohne gültiges /api/info
-    freePort();
+    sleep(600);
+  }
+  if (!(await portFree())) {
+    console.error(
+      `Port ${port} bleibt belegt. Manuell:\n  lsof -nP -iTCP:${port} -sTCP:LISTEN\n  kill -9 <PID>`
+    );
+    process.exit(1);
   }
 
   const nextBin = path.join(studioRoot, "node_modules", "next", "dist", "bin", "next");
@@ -105,7 +139,7 @@ async function main() {
     console.error("next fehlt — zuerst: npm install (im Ordner studio/)");
     process.exit(1);
   }
-  const args = ["dev", "-p", port, "-H", host];
+  const args = ["dev", "-p", String(port), "-H", host];
   const child = spawn(process.execPath, [nextBin, ...args], {
     cwd: studioRoot,
     stdio: "inherit",
