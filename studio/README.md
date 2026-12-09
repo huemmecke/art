@@ -43,14 +43,19 @@ npm run studio
 
 Später: `bash catalog/scripts/sync_studio_mac.sh` dann wieder `npm run studio`.
 
-## Direkt in `studio/`
+## Direkt in `studio/` (wenn Root noch kein `npm run studio` hat)
 
 ```bash
-cd studio
+# alten Server auf :8787 stoppen, dann mit echten Daten starten
+lsof -nP -iTCP:8787 -sTCP:LISTEN -t | xargs kill 2>/dev/null
+
+cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv/studio"
 export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv
 npm install
 npm run studio
 ```
+
+Der Starter beendet bei erneutem Start selbst einen alten Prozess auf Port 8787.
 
 Produktion lokal: `npm run build && npm start`  
 Browser: [http://127.0.0.1:8787/katalog](http://127.0.0.1:8787/katalog)
