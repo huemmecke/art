@@ -52,9 +52,14 @@ Falls Sync-Script fehlt: siehe [studio/README.md](studio/README.md) (Clone+rsync
 
 ## Apple Fotos → Export
 
-Dokumentation + Befehle: [catalog/docs/apple-photos-export.md](catalog/docs/apple-photos-export.md)  
-Skript: `bash catalog/scripts/export_art_studio_photos.sh`  
-Doppelklick: `catalog/Katalog-fotos-export.command`
+Dokumentation + Befehle: [catalog/docs/apple-photos-export.md](catalog/docs/apple-photos-export.md)
+
+```bash
+bash catalog/scripts/export_art_hooks_photos.sh
+bash catalog/scripts/export_art_studio_photos.sh
+```
+
+Doppelklick: `catalog/Katalog-fotos-export-hooks.command` · `catalog/Katalog-fotos-export.command`
 
 ## Pipeline
 

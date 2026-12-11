@@ -33,6 +33,10 @@ bash catalog/scripts/sync_studio_mac.sh
 ## Fotos-Album exportieren
 
 ```bash
+bash catalog/scripts/export_art_hooks_photos.sh
+```
+
+```bash
 bash catalog/scripts/export_art_studio_photos.sh
 ```
 
