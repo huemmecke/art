@@ -30,6 +30,14 @@ cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte
 bash catalog/scripts/sync_studio_mac.sh
 ```
 
+## Foto-Skripte nachziehen
+
+```bash
+cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
+curl -fsSL "https://raw.githubusercontent.com/huemmecke/art/cursor/catalog-pipeline-board-de5c/catalog/scripts/sync_photos_tools_mac.sh" -o catalog/scripts/sync_photos_tools_mac.sh
+bash catalog/scripts/sync_photos_tools_mac.sh
+```
+
 ## Fotos-Album exportieren
 
 ```bash
@@ -38,6 +46,12 @@ bash catalog/scripts/export_art_hooks_photos.sh
 
 ```bash
 bash catalog/scripts/export_art_studio_photos.sh
+```
+
+## HEIC/JPG → JPG (max Qualität, gleiche Pixelgröße)
+
+```bash
+bash catalog/scripts/heic_jpg_to_jpg.sh /Users/martinhuemmecke/Desktop/art/art_hooks
 ```
 
 Details: [apple-photos-export.md](apple-photos-export.md)

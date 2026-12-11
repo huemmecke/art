@@ -55,11 +55,13 @@ Falls Sync-Script fehlt: siehe [studio/README.md](studio/README.md) (Clone+rsync
 Dokumentation + Befehle: [catalog/docs/apple-photos-export.md](catalog/docs/apple-photos-export.md)
 
 ```bash
+bash catalog/scripts/sync_photos_tools_mac.sh
 bash catalog/scripts/export_art_hooks_photos.sh
 bash catalog/scripts/export_art_studio_photos.sh
+bash catalog/scripts/heic_jpg_to_jpg.sh /Users/martinhuemmecke/Desktop/art/art_hooks
 ```
 
-Doppelklick: `catalog/Katalog-fotos-export-hooks.command` · `catalog/Katalog-fotos-export.command`
+Doppelklick: `catalog/Katalog-fotos-export-hooks.command` · `catalog/Katalog-fotos-export.command` · `catalog/Katalog-heic-jpg-to-jpg.command`
 
 ## Pipeline
 

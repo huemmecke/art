@@ -134,7 +134,34 @@ open /Users/martinhuemmecke/Desktop/art/art-studio
 
 Hinweise: „File exists“ = Datei schon im Ziel (unkritisch). Große Alben + iCloud brauchen Zeit; `--verbose` zeigt Fortschritt.
 
+## HEIC/JPG → JPG (max. Qualität, unveränderte Größe)
+
+Schreibt nach `<Quellordner>_jpg` (oder zweites Argument als Ziel). Kein Resize — nur Format/Qualität.
+
+```bash
+bash catalog/scripts/heic_jpg_to_jpg.sh /Users/martinhuemmecke/Desktop/art/art_hooks
+```
+
+```bash
+bash catalog/scripts/heic_jpg_to_jpg.sh /Users/martinhuemmecke/Desktop/art/art_hooks /Users/martinhuemmecke/Desktop/art/art_hooks_jpg
+```
+
+Doppelklick: `catalog/Katalog-heic-jpg-to-jpg.command`  
+Mac: `sips` mit `formatOptions best`; sonst ImageMagick `-quality 100`.
+
+Skripte lokal nachziehen:
+
+```bash
+cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
+curl -fsSL "https://raw.githubusercontent.com/huemmecke/art/cursor/catalog-pipeline-board-de5c/catalog/scripts/sync_photos_tools_mac.sh" -o catalog/scripts/sync_photos_tools_mac.sh
+bash catalog/scripts/sync_photos_tools_mac.sh
+```
+
 ## Weiter in die Katalog-Pipeline
+
+```bash
+cp -n /Users/martinhuemmecke/Desktop/art/art_hooks_jpg/* ~/CatalogData/werkarchiv/inbox/
+```
 
 ```bash
 cp -n /Users/martinhuemmecke/Desktop/art/art_hooks/* ~/CatalogData/werkarchiv/inbox/
