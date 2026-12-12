@@ -23,10 +23,25 @@ function expandHome(p) {
   return p;
 }
 
+const demo =
+  process.env.STUDIO_DEMO === "1" || process.env.STUDIO_DEMO === "true";
+const fixturesRoot = path.join(studioRoot, "fixtures");
+const sampleCatalog = path.join(fixturesRoot, "sample-catalog.json");
+const fixtureCatalog = path.join(fixturesRoot, "catalog.json");
+if (demo) {
+  fs.mkdirSync(fixturesRoot, { recursive: true });
+  if (!fs.existsSync(fixtureCatalog) && fs.existsSync(sampleCatalog)) {
+    fs.copyFileSync(sampleCatalog, fixtureCatalog);
+  }
+}
+
 const dataRoot = expandHome(
-  process.env.CATALOG_DATA_ROOT || path.join(os.homedir(), "CatalogData", "werkarchiv")
+  demo
+    ? fixturesRoot
+    : process.env.CATALOG_DATA_ROOT || path.join(os.homedir(), "CatalogData", "werkarchiv")
 );
 process.env.CATALOG_DATA_ROOT = dataRoot;
+if (demo) process.env.STUDIO_DEMO = "1";
 
 const catalogPath = process.env.CATALOG_JSON
   ? expandHome(process.env.CATALOG_JSON)
@@ -104,6 +119,7 @@ async function main() {
   console.log("");
   console.log("  Werkarchiv Studio (Next.js)");
   console.log(`  → ${url}/katalog`);
+  if (demo) console.log("  Mode:     DEMO (studio/fixtures)");
   console.log(`  Data root: ${dataRoot}`);
   console.log(
     `  catalog.json: ${catalogPath}${fs.existsSync(catalogPath) ? "" : "  (fehlt noch — Demo/leer ok)"}`
