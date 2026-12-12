@@ -30,7 +30,8 @@ const sampleCatalog = path.join(fixturesRoot, "sample-catalog.json");
 const fixtureCatalog = path.join(fixturesRoot, "catalog.json");
 if (demo) {
   fs.mkdirSync(fixturesRoot, { recursive: true });
-  if (!fs.existsSync(fixtureCatalog) && fs.existsSync(sampleCatalog)) {
+  // Always refresh from sample so sync updates Vocab-Demo + Placeholder-Bild
+  if (fs.existsSync(sampleCatalog)) {
     fs.copyFileSync(sampleCatalog, fixtureCatalog);
   }
 }

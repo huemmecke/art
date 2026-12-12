@@ -20,8 +20,12 @@ function ensureFixtureCatalog(): string {
   const fixtures = path.join(STUDIO_ROOT, "fixtures");
   const catalog = path.join(fixtures, "catalog.json");
   const sample = path.join(fixtures, "sample-catalog.json");
-  if (!fs.existsSync(catalog) && fs.existsSync(sample)) {
-    fs.copyFileSync(sample, catalog);
+  // Seed or refresh demo catalog when sample is newer / missing target
+  if (fs.existsSync(sample)) {
+    const needCopy =
+      !fs.existsSync(catalog) ||
+      fs.statSync(sample).mtimeMs > fs.statSync(catalog).mtimeMs;
+    if (needCopy) fs.copyFileSync(sample, catalog);
   }
   return fixtures;
 }

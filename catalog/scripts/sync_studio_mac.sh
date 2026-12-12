@@ -60,12 +60,16 @@ if [[ ! -f "$tmp/art/studio/package.json" ]]; then
   exit 1
 fi
 
-mkdir -p "$ROOT/studio" "$ROOT/fonts" "$ROOT/scripts"
+mkdir -p "$ROOT/studio" "$ROOT/fonts" "$ROOT/scripts" "$ROOT/catalog/config"
 copy_tree "$tmp/art/studio/" "$ROOT/studio/"
 if command -v rsync >/dev/null 2>&1; then
   rsync -a "$tmp/art/fonts/" "$ROOT/fonts/"
+  # Archiv-Profil + Pipeline-Config (Vocab-Dropdowns im Studio)
+  rsync -a "$tmp/art/catalog/config/" "$ROOT/catalog/config/"
 else
   cp -a "$tmp/art/fonts/." "$ROOT/fonts/"
+  mkdir -p "$ROOT/catalog/config"
+  cp -a "$tmp/art/catalog/config/." "$ROOT/catalog/config/"
 fi
 
 # Root-Launcher + Docs + Foto-Export-Skript
@@ -92,7 +96,7 @@ chmod +x "$ROOT/scripts/start-studio.mjs" "$ROOT/Katalog-studio.command" \
   "$ROOT/catalog/Katalog-fotos-export-hooks.command" 2>/dev/null || true
 
 echo
-echo "OK: studio/, fonts/ und Root-Launcher aktualisiert"
+echo "OK: studio/, fonts/, catalog/config/ und Root-Launcher aktualisiert"
 echo "Start (sofort):"
 echo "  cd \"$ROOT\""
 echo "  npm run studio"
