@@ -1,0 +1,77 @@
+{
+  "schema": "huemmecke.catalog.sidecar/v0",
+  "asset_id": "MH-TL-studio-05",
+  "work_id": "MH-TL-studio-05",
+  "media_type": "video",
+  "source": {
+    "original_path": "uploads/martin-huemmecke_art-timelaps_5.mp4",
+    "legacy_name": "martin-huemmecke_art-timelaps_5.mp4",
+    "captured_at": null,
+    "ingested_at": "2026-12-06T09:38:53"
+  },
+  "identity": {
+    "qr_raw": null,
+    "qr_ok": false,
+    "id_source": "legacy_filename"
+  },
+  "work": {
+    "work_id": "MH-TL-studio-05",
+    "role": "video",
+    "members": {
+      "stills": [],
+      "framed": [],
+      "videos": [
+        "MH-TL-studio-05"
+      ]
+    }
+  },
+  "creation_year": {
+    "value": null,
+    "source": null,
+    "confidence": null,
+    "needs_review": true
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
+  },
+  "orientation": {
+    "applied_degrees": 0,
+    "exif_orientation": null
+  },
+  "catalog": {
+    "title": "Studio Timelapse 05",
+    "description": "",
+    "keywords": [],
+    "work_group": "TL",
+    "series": null,
+    "language": "de"
+  },
+  "derivatives": {
+    "master": null,
+    "highres": null,
+    "web": null,
+    "thumb": null,
+    "framed": null
+  },
+  "models": {
+    "vision": null,
+    "ocr": null,
+    "processed_at": null
+  },
+  "review": {
+    "flags": [
+      "year_needs_review",
+      "technique_needs_review"
+    ],
+    "notes": "Timelapse — Werk-Verknüpfung nachpflegen"
+  },
+  "video": {
+    "duration_sec": null,
+    "proxy": null,
+    "poster": null,
+    "keyframes": [],
+    "linked_work_id": null
+  }
+}

@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Holt die aktuellen Katalog-Skripte vom PR-Branch.
+# Aufruf aus dem Repo-Root (werkarchiv/ oder art/):
+#   bash catalog/scripts/sync_scripts_mac.sh
+set -euo pipefail
+
+BRANCH="${CATALOG_BRANCH:-cursor/catalog-pipeline-board-de5c}"
+# Default: fester Commit (flat ready/) — Branch-Namen cachen bei raw.githubusercontent oft alt
+REF="${CATALOG_SCRIPTS_REF:-61a986ef44014d8eab23b44a1843b029ba868f34}"
+BASE="https://raw.githubusercontent.com/huemmecke/art/${REF}/catalog/scripts"
+
+if [[ -n "${CATALOG_SCRIPTS_DIR:-}" ]]; then
+  SCRIPTS="$CATALOG_SCRIPTS_DIR"
+elif [[ -d "$PWD/catalog" || -d "$PWD/catalog/scripts" ]]; then
+  SCRIPTS="$PWD/catalog/scripts"
+elif [[ -d "$PWD/scripts" && -f "$PWD/PROJECT.md" ]]; then
+  SCRIPTS="$PWD/scripts"
+else
+  echo "Fehler: bitte im werkarchiv-/art-Root ausführen (erwarte catalog/)." >&2
+  echo "Aktuell: $PWD" >&2
+  exit 1
+fi
+
+mkdir -p "$SCRIPTS"
+echo "Ziel: $SCRIPTS"
+echo "Ref:  $REF"
+for f in paths.py wv.py media_meta.py visual_group.py ingest.py assign_ids.py build_work_sidecars.py vision_enrich.py assign_work_ids.py apply_vision_ids.py frontal_extract.py review_ui.py qr_scan.py board.py reset_and_rerun.sh sync_scripts_mac.sh; do
+  echo "→ $f"
+  curl -fsSL -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' \
+    "$BASE/$f?$(date +%s)" -o "$SCRIPTS/$f"
+done
+chmod +x "$SCRIPTS"/*.py "$SCRIPTS"/*.sh 2>/dev/null || true
+
+if ! grep -q "PIPELINE_LAYOUT=flat-ready-v1" "$SCRIPTS/build_work_sidecars.py" \
+  && ! grep -q "flatten_ready_subdirs" "$SCRIPTS/build_work_sidecars.py"; then
+  echo "FEHLER: Sync hat keinen flat-ready Stand geladen (ref=$REF)" >&2
+  exit 1
+fi
+
+# Nach diesem Commit kommt der Banner; bis dahin reicht flatten_ready_subdirs
+if grep -q "flatten_ready_subdirs" "$SCRIPTS/build_work_sidecars.py"; then
+  echo "OK: flat ready/ Script geladen"
+else
+  echo "FEHLER: flatten_ready_subdirs fehlt" >&2
+  exit 1
+fi
+
+echo
+echo "Prüfen:"
+echo "  grep PIPELINE_LAYOUT catalog/scripts/build_work_sidecars.py || grep flatten_ready catalog/scripts/build_work_sidecars.py | head"
+echo "Dann:"
+echo "  source catalog/config/local-paths.env && source catalog/.venv/bin/activate"
+echo "  bash catalog/scripts/reset_and_rerun.sh"
+echo "In der Ausgabe MUSS stehen: PIPELINE_LAYOUT=flat-ready-v1  (nach nächstem Sync mit neuem Commit)"

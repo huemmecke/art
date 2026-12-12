@@ -1,0 +1,45 @@
+{
+  "schema": "huemmecke.catalog.work/v0",
+  "work_id": "MH-PRINT-red-warrior-02",
+  "catalog": {
+    "title": "Red Warrior",
+    "work_group": "PRINT",
+    "series": null,
+    "slug": "red-warrior",
+    "number": "02",
+    "technique": null,
+    "description": "",
+    "keywords": [],
+    "language": "de"
+  },
+  "creation_year": {
+    "value": null,
+    "source": null,
+    "confidence": null,
+    "needs_review": true
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
+  },
+  "members": {
+    "stills": [
+      {
+        "asset_id": "MH-PRINT-red-warrior-02",
+        "path": "uploads/huemmecke-art/inbox/MH_print_red-warrior02.jpg",
+        "legacy_name": "MH_print_red-warrior02.jpg",
+        "role": "still"
+      }
+    ],
+    "framed": [],
+    "videos": []
+  },
+  "enrichment": {
+    "year_needs_review": true,
+    "technique_needs_review": true,
+    "link_videos_needs_review": false,
+    "notes": "creation_year fehlt im Dateinamen — Sidecar nachpflegen"
+  },
+  "updated_at": "2026-12-06T09:38:53"
+}

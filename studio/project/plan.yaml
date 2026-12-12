@@ -1,0 +1,163 @@
+# Werkarchiv / Katalog — Projektplan (Sequenz, keine Kalender-Schätzungen)
+project: werkarchiv-catalog
+updated: '2026-12-09'
+north_star: >
+  Rohmedien → stabile MH-IDs + catalog.json → Frontal/Ableitungen →
+  Review-UI → Website/Artprints. Meta nie im Dateinamen.
+
+constants:
+  artist_prefix: MH
+  data_root: ~/CatalogData/werkarchiv
+  model_root: ~/CatalogModels
+  catalog_file: catalog.json
+  ready_layout: flat  # work/ready/{id}.ext
+  vision_default: mlx-community/Qwen2.5-VL-3B-Instruct-4bit
+  review_url: http://127.0.0.1:8765
+  studio_url: http://127.0.0.1:8787
+  id_scheme: MH-{JAHR}-{UID}
+  frontal_skew_max: 0.14
+
+phases:
+  - id: P0
+    title: Fundament & Specs
+    status: done
+    goal: Board, Naming, Sidecar-Schema, Mac-Bootstrap
+  - id: P1
+    title: Ingest & Cluster
+    status: done
+    goal: Inbox→work, visuelle Gruppen, flat ready/, MOV
+  - id: P2
+    title: Vision & IDs
+    status: done
+    goal: Qwen-Beschreibung, MH-Jahr-UID, Capture-Meta
+  - id: P3
+    title: Frontal & Pointer
+    status: active
+    goal: Strenges Frontal+Freistellen, also_on, Review
+  - id: P4
+    title: Studio-Backend & Projektboard
+    status: active
+    goal: Motiv-UI, Meta-Edit, Plan/Tickets/Learnings
+  - id: P5
+    title: Ableitungen & Betrieb
+    status: planned
+    goal: WebP/Thumb, catalog run, optional Hetzner ohne MLX
+
+milestones:
+  - id: M0
+    phase: P0
+    status: done
+    title: Projektfundament
+  - id: M1
+    phase: P1
+    status: done
+    title: Ingest / Cluster / flat ready
+  - id: M4
+    phase: P2
+    status: active
+    title: Vision + Sidecars
+  - id: M5
+    phase: P3
+    status: active
+    title: Video + Frontal
+  - id: M3
+    phase: P5
+    status: planned
+    title: Ableitungen highres/web/thumb
+  - id: M6
+    phase: P5
+    status: planned
+    title: catalog run Betrieb
+
+test_phases:
+  - id: T-SMOKE
+    title: Smoke Mac Mini
+    status: active
+    checks:
+      - PIPELINE_LAYOUT=flat-ready-v1 in Log
+      - keine Medien im work/-Root
+      - MOV → ready/{id}.mov → MH-….mov
+      - frontal nur bei niedrigem Skew sonst unavailable
+  - id: T-REVIEW
+    title: Review/Studio UI
+    status: active
+    checks:
+      - Motiv-Liste lädt catalog.json unter CatalogData
+      - Ready-Medien aus work/ready/ sichtbar
+      - Meta speichern persistiert
+      - also_on und Frontal manuell setzbar
+  - id: T-SERVER
+    title: Hetzner-Port (ohne MLX)
+    status: planned
+    checks:
+      - Ingest/Cluster/IDs ohne Apple-Silicon
+      - Vision-Pfad dokumentiert (Mac-only oder CUDA)
+
+learnings:
+  - id: L1
+    date: '2026-12-06'
+    title: Histogramm-Merge bei Kraftkarton
+    text: Nur geometrische Evidenz (ORB/Homographie/strenges Crop) — sonst Mega-Cluster.
+  - id: L2
+    date: '2026-12-06'
+    title: Qwen 7B OOM auf 32GB
+    text: Default 3B-4bit; clear_cache zwischen Inferences.
+  - id: L3
+    date: '2026-12-06'
+    title: Meta nicht in Dateinamen
+    text: Keine Vision-Slugs / MH-TEMP-stichwort — nur MH-{Jahr}-{UID}.
+  - id: L4
+    date: '2026-12-06'
+    title: Flat ready/
+    text: Ein Ordner pro Werk unnötig; Bilder+MOV flach unter ready/.
+  - id: L5
+    date: '2026-12-07'
+    title: Frontal nur von vorne
+    text: Schrägaufnahmen nicht zum Frontal verbiegen — Skew-Gate + Freistellen.
+  - id: L6
+    date: '2026-12-09'
+    title: iCloud-werkarchiv ohne .git
+    text: >
+      git pull scheitert oft; studio/ via sync_studio_mac.sh / Clone+rsync.
+      Studio braucht CATALOG_DATA_ROOT für echte Motive (sonst Demo-Fixture).
+      zsh: keine Paste-Kommentare mit 1).
+  - id: L7
+    date: '2026-12-09'
+    title: Port 8787 + Lockfiles
+    text: >
+      Altprozess mit kill -9 freimachen; Next outputFileTracingRoot=studio/
+      gegen falsches ~/package-lock.json.
+
+todos:
+  - id: TD-STUDIO
+    phase: P4
+    status: done
+    title: Studio Next.js Motiv/Detail/Meta live an CatalogData
+  - id: TD-BOARD-UI
+    phase: P4
+    status: done
+    title: Projektboard mit Phases/Tickets/Learnings in Studio
+  - id: TD-MAC-DOCS
+    phase: P4
+    status: done
+    title: Mac-Neustart + Fotos-Export-Befehle dokumentiert/skriptiert
+  - id: TD-SMOKE-CATALOG
+    phase: P4
+    status: todo
+    title: Studio Meta-Edit Smoke gegen echte catalog.json (T020)
+  - id: TD-PHOTOS-INBOX
+    phase: P1
+    status: todo
+    title: Art_Studio-Export → inbox → Pipeline wenn Export fertig
+  - id: TD-ORB-SHEET
+    phase: P3
+    status: todo
+    title: SHEET-Werke von ORB-Merge mit Einzelwerken ausschließen
+  - id: TD-DERIV
+    phase: P5
+    status: todo
+    title: WebP/Thumb-Renderer T007
+  - id: TD-HETZNER
+    phase: P5
+    status: todo
+    title: Server-Pfad ohne MLX dokumentieren/skizzieren

@@ -1,0 +1,72 @@
+{
+  "schema": "huemmecke.catalog.sidecar/v0",
+  "asset_id": "MH-PRINT-red-warrior-03__framed",
+  "work_id": "MH-PRINT-red-warrior-03",
+  "media_type": "image",
+  "source": {
+    "original_path": "uploads/huemmecke-art/inbox/framed/MH_print_red-warrior03_framed.png",
+    "legacy_name": "MH_print_red-warrior03_framed.png",
+    "captured_at": null,
+    "ingested_at": "2026-12-06T09:38:53"
+  },
+  "identity": {
+    "qr_raw": null,
+    "qr_ok": false,
+    "id_source": "legacy_filename"
+  },
+  "work": {
+    "work_id": "MH-PRINT-red-warrior-03",
+    "role": "framed",
+    "members": {
+      "stills": [
+        "MH-PRINT-red-warrior-03"
+      ],
+      "framed": [
+        "MH-PRINT-red-warrior-03__framed"
+      ],
+      "videos": []
+    }
+  },
+  "creation_year": {
+    "value": null,
+    "source": null,
+    "confidence": null,
+    "needs_review": true
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
+  },
+  "orientation": {
+    "applied_degrees": 0,
+    "exif_orientation": null
+  },
+  "catalog": {
+    "title": "Red Warrior",
+    "description": "",
+    "keywords": [],
+    "work_group": "PRINT",
+    "series": null,
+    "language": "de"
+  },
+  "derivatives": {
+    "master": null,
+    "highres": null,
+    "web": null,
+    "thumb": null,
+    "framed": "uploads/huemmecke-art/inbox/framed/MH_print_red-warrior03_framed.png"
+  },
+  "models": {
+    "vision": null,
+    "ocr": null,
+    "processed_at": null
+  },
+  "review": {
+    "flags": [
+      "year_needs_review",
+      "technique_needs_review"
+    ],
+    "notes": "creation_year fehlt im Dateinamen — Sidecar nachpflegen"
+  }
+}

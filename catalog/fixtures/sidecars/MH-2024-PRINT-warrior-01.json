@@ -1,0 +1,69 @@
+{
+  "schema": "huemmecke.catalog.sidecar/v0",
+  "asset_id": "MH-2024-PRINT-warrior-01",
+  "work_id": "MH-2024-PRINT-warrior-01",
+  "media_type": "image",
+  "source": {
+    "original_path": "uploads/huemmecke-art/inbox/ART_MH_2024_warrior_01a.jpg",
+    "legacy_name": "ART_MH_2024_warrior_01a.jpg",
+    "captured_at": null,
+    "ingested_at": "2026-12-06T09:38:53"
+  },
+  "identity": {
+    "qr_raw": null,
+    "qr_ok": false,
+    "id_source": "legacy_filename"
+  },
+  "work": {
+    "work_id": "MH-2024-PRINT-warrior-01",
+    "role": "still",
+    "members": {
+      "stills": [
+        "MH-2024-PRINT-warrior-01"
+      ],
+      "framed": [],
+      "videos": []
+    }
+  },
+  "creation_year": {
+    "value": 2024,
+    "source": "filename",
+    "confidence": 0.9,
+    "needs_review": false
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
+  },
+  "orientation": {
+    "applied_degrees": 0,
+    "exif_orientation": null
+  },
+  "catalog": {
+    "title": "Warrior",
+    "description": "",
+    "keywords": [],
+    "work_group": "PRINT",
+    "series": null,
+    "language": "de"
+  },
+  "derivatives": {
+    "master": null,
+    "highres": null,
+    "web": null,
+    "thumb": null,
+    "framed": null
+  },
+  "models": {
+    "vision": null,
+    "ocr": null,
+    "processed_at": null
+  },
+  "review": {
+    "flags": [
+      "technique_needs_review"
+    ],
+    "notes": "variant_letter=a"
+  }
+}

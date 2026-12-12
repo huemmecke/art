@@ -6,3 +6,14 @@
 !.env.example
 
 eva-mats/
+
+__pycache__/
+*.py[cod]
+.catalog-data/
+CatalogData/
+catalog/.venv/
+.venv/
+studio/node_modules/
+studio/.next/
+studio/fixtures/catalog.json
+node_modules/

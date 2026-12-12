@@ -1,0 +1,51 @@
+{
+  "schema": "huemmecke.catalog/v0",
+  "updated_at": "2026-12-12T13:30:00+01:00",
+  "work_count": 1,
+  "asset_count": 1,
+  "works": [
+    {
+      "work_id": "MH-2022-DEMO0001",
+      "catalog": {
+        "title": "Demo Motiv",
+        "work_group": "ARTC",
+        "object_type": "collage",
+        "materials": ["cardboard", "acrylic_paint", "mixed_media"],
+        "technique": "collage_technique",
+        "description": "Fixture für Studio-Smoke-Test — Vocab-Dropdowns aus mh.yaml.",
+        "keywords": ["demo", "studio", "artcards"],
+        "language": "de"
+      },
+      "creation_year": { "value": 2022, "source": "manual", "needs_review": false },
+      "technique": { "value": "collage_technique", "source": "manual", "needs_review": false },
+      "also_on": [],
+      "capture": {
+        "datetime": "2022-03-15T19:21:38+01:00",
+        "source": "manual",
+        "location": { "lat": 51.5868, "lon": 8.1867, "source": "manual" },
+        "device": { "make": "Apple", "model": "iPhone 11 Pro" }
+      },
+      "presentation": {
+        "frontal_asset_id": "demo-artcard",
+        "status": "ok",
+        "source": "fixture",
+        "needs_review": false,
+        "notes": "Demo-Placeholder"
+      },
+      "members": {
+        "stills": [
+          {
+            "asset_id": "demo-artcard",
+            "path": "work/ready/demo-artcard.jpg",
+            "legacy_name": "demo-artcard.jpg",
+            "role": "frontal",
+            "variant_index": 0
+          }
+        ],
+        "framed": [],
+        "videos": []
+      },
+      "enrichment": { "notes": "Smoke-Fixture mit Vocab + Bild" }
+    }
+  ]
+}

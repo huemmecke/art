@@ -1,0 +1,45 @@
+{
+  "schema": "huemmecke.catalog.work/v0",
+  "work_id": "MH-TL-studio-09",
+  "catalog": {
+    "title": "Studio Timelapse 09",
+    "work_group": "TL",
+    "series": null,
+    "slug": "studio",
+    "number": "09",
+    "technique": null,
+    "description": "",
+    "keywords": [],
+    "language": "de"
+  },
+  "creation_year": {
+    "value": null,
+    "source": null,
+    "confidence": null,
+    "needs_review": true
+  },
+  "technique": {
+    "value": null,
+    "source": null,
+    "needs_review": true
+  },
+  "members": {
+    "stills": [],
+    "framed": [],
+    "videos": [
+      {
+        "asset_id": "MH-TL-studio-09",
+        "path": "uploads/martin-huemmecke_art-timelaps_9.mp4",
+        "legacy_name": "martin-huemmecke_art-timelaps_9.mp4",
+        "role": "video"
+      }
+    ]
+  },
+  "enrichment": {
+    "year_needs_review": true,
+    "technique_needs_review": true,
+    "link_videos_needs_review": true,
+    "notes": "Timelapse — Werk-Verknüpfung nachpflegen"
+  },
+  "updated_at": "2026-12-06T09:38:53"
+}

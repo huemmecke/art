@@ -1,0 +1,12 @@
+---
+description: Werk- und Datei-IDs im Katalog — unique pro Künstler, Meta nicht im Dateinamen
+alwaysApply: true
+---
+
+# Katalog-IDs
+
+- Jede Werk-ID ist **unique im Künstler-Namensraum** (Präfix `MH` für Martin Hümmecke). Nie doppelte `work_id`.
+- **Dateiname = ID only.** Titel, Beschreibung, Keywords, Technik, Datum, GPS → `catalog.json`, nicht als Dateiname-Slug.
+- Kamera-Batch Auto-ID: `MH-{JAHR}-{UID}` (Jahr aus Still-EXIF oder Video-QuickTime, UID = Content-Hash). Skript: `catalog/scripts/assign_work_ids.py` + `media_meta.py`.
+- Varianten: `{id}__vN` **flach** in `work/ready/` (kein Unterordner pro Werk); MOV gleiche Syntax.
+- Details: `catalog/docs/naming.md`, `catalog/docs/video-meta.md`, `AGENTS.md`.

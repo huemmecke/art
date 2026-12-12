@@ -1,0 +1,62 @@
+project: catalog-pipeline
+updated: '2026-12-05'
+milestones:
+- id: M0
+  title: Projektfundament
+  status: done
+  goal: Lokales Board, Specs und lauffähiges Gerüst auf dem Mac Mini.
+  done_when:
+  - Board-CLI listet Milestones und Tickets
+  - Sidecar-Schema und Ordnerlayout sind dokumentiert
+  - Erster Statusreport existiert
+- id: M1
+  title: Ingest und QR
+  status: active
+  goal: Rohfotos aus inbox zuverlässig erfassen und per QR identifizieren.
+  done_when:
+  - inbox → work Ingest läuft batchweise
+  - QR wird gelesen und als kanonische ID gesetzt
+  - Unlesbare QRs landen in quarantine/
+- id: M2
+  title: Orientierung und Jahr-OCR
+  status: planned
+  goal: Bilder korrekt drehen und Entstehungsjahr dezent aus dem Bild lesen.
+  done_when:
+  - EXIF-/Inhalt-Rotation greift
+  - Jahreszahl per OCR in Sidecar landet
+  - Unsichere Jahre sind flagged
+- id: M3
+  title: Ableitungen
+  status: planned
+  goal: Highres-, Web- und Thumb-Varianten reproduzierbar erzeugen.
+  done_when:
+  - highres/web/thumb werden aus Master erzeugt
+  - Dateinamen folgen der ID-Konvention
+  - Ableitungspfade stehen im Sidecar
+- id: M4
+  title: Lokale Vision und Sidecars
+  status: active
+  goal: Qwen2.5-VL 7B (MLX) katalogisiert Inhalt; Sidecars sind systematisch.
+  done_when:
+  - Preview-Analyse schreibt description/keywords
+  - Sidecar XMP+JSON pro Asset existiert
+  - Batch-Report zeigt Erfolgs-/Fehlerquote
+- id: M5
+  title: Timelapse und Video
+  status: planned
+  goal: Konfus abgelegte Timelapses normalisieren und katalogisieren.
+  done_when:
+  - Video-Ingest + Proxy/Poster
+  - Keyframes laufen durch Foto-Pipeline
+  - Video-Sidecar verknüpft Keyframes und Ableitungen
+  notes: >
+    Teilfortschritt 2026-12-06 — QuickTime Datum/GPS → catalog.json (T016 done).
+    Offen: Proxy/Poster/Keyframes und Auto-Link (T009).
+- id: M6
+  title: Mac-Batch und Betrieb
+  status: planned
+  goal: Ein Befehl auf dem Mac Mini verarbeitet Alben ende-zu-ende.
+  done_when:
+  - catalog run verarbeitet einen Ordner
+  - Wochenreport wird geschrieben
+  - Quarantäne-/Review-Liste ist klar

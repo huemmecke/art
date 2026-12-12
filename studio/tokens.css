@@ -1,0 +1,61 @@
+/* Werkarchiv Studio — zentrale Design-Tokens
+   Orientiert an styles.css der Website (Space Grotesk, Weiß, Tinte, Akzent).
+   Alle Studio-Oberflächen importieren nur diese Datei. */
+
+:root {
+  /* Surfaces */
+  --studio-bg: #ffffff;
+  --studio-bg-muted: #f6f7f8;
+  --studio-bg-translucent: rgba(255, 255, 255, 0.88);
+  --studio-surface: #ffffff;
+  --studio-surface-raised: #fbfbfc;
+
+  /* Ink */
+  --studio-ink: #1c2226;
+  --studio-ink-soft: #5b656b;
+  --studio-ink-faint: #8a9399;
+
+  /* Brand / accent (Website) */
+  --studio-accent: #3f6a80;
+  --studio-accent-soft: rgba(63, 106, 128, 0.12);
+  --studio-accent-strong: #2f5366;
+
+  /* Lines */
+  --studio-hairline: rgba(28, 34, 38, 0.12);
+  --studio-hairline-strong: rgba(28, 34, 38, 0.22);
+
+  /* Status */
+  --studio-ok: #2f6b4f;
+  --studio-warn: #8a5a1a;
+  --studio-danger: #8b3a3a;
+  --studio-info: var(--studio-accent);
+
+  /* Type */
+  --studio-font: "Space Grotesk", "Segoe UI", sans-serif;
+  --studio-font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --studio-fs-xs: 0.72rem;
+  --studio-fs-sm: 0.85rem;
+  --studio-fs-md: 1rem;
+  --studio-fs-lg: 1.25rem;
+  --studio-fs-xl: 1.6rem;
+  --studio-lh: 1.45;
+  --studio-tracking: 0.01em;
+
+  /* Space */
+  --studio-space-1: 4px;
+  --studio-space-2: 8px;
+  --studio-space-3: 12px;
+  --studio-space-4: 16px;
+  --studio-space-5: 24px;
+  --studio-space-6: 40px;
+  --studio-rail: 5vw;
+  --studio-sidebar: 300px;
+
+  /* Radii — website is mostly sharp; keep subtle */
+  --studio-radius: 2px;
+  --studio-radius-lg: 4px;
+
+  /* Motion */
+  --studio-ease: cubic-bezier(0.16, 0.8, 0.24, 1);
+  --studio-dur: 0.35s;
+}
