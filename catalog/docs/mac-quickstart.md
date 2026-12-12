@@ -56,7 +56,33 @@ bash catalog/scripts/heic_jpg_to_jpg.sh /Users/martinhuemmecke/Desktop/art/art_h
 
 Details: [apple-photos-export.md](apple-photos-export.md)
 
-## Pipeline-Ingest
+## Pipeline — sauberer Neustart (nach JPG/MP4-Export)
+
+```bash
+mkdir -p ~/CatalogData/werkarchiv/inbox
+```
+
+```bash
+find ~/CatalogData/werkarchiv/inbox -mindepth 1 -delete
+```
+
+```bash
+cp -n /Users/martinhuemmecke/Desktop/art/bilder_jpg/* ~/CatalogData/werkarchiv/inbox/
+```
+
+```bash
+cp -n /Users/martinhuemmecke/Desktop/art/video_mp4/* ~/CatalogData/werkarchiv/inbox/
+```
+
+```bash
+cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
+```
+
+```bash
+bash catalog/scripts/reset_and_rerun.sh
+```
+
+## Pipeline-Ingest (inkrementell, ohne Reset)
 
 ```bash
 cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
@@ -65,4 +91,4 @@ source catalog/.venv/bin/activate
 python catalog/scripts/ingest.py
 ```
 
-Oder Doppelklick `Katalog-starten.command`.
+Oder Doppelklick `Katalog-starten.command` / `Katalog-reset-starten.command`.

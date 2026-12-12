@@ -176,19 +176,42 @@ chmod +x catalog/scripts/sort_new_export_vs_original.sh
 bash catalog/scripts/sort_new_export_vs_original.sh
 ```
 
-## Weiter in die Katalog-Pipeline
+## Weiter in die Katalog-Pipeline (sauberer Neustart)
+
+Fertige Analyse-Medien (Stand Desktop):
+
+- JPGs: `/Users/martinhuemmecke/Desktop/art/bilder_jpg`
+- MP4s: `/Users/martinhuemmecke/Desktop/art/video_mp4`
+
+Inbox leeren, kopieren, dann kompletten Katalog-Reset (löscht `catalog.json` + `work/`, baut neu aus Inbox):
 
 ```bash
-cp -n /Users/martinhuemmecke/Desktop/art/art_hooks_jpg/* ~/CatalogData/werkarchiv/inbox/
+mkdir -p ~/CatalogData/werkarchiv/inbox
 ```
 
 ```bash
-cp -n /Users/martinhuemmecke/Desktop/art/art_hooks/* ~/CatalogData/werkarchiv/inbox/
+find ~/CatalogData/werkarchiv/inbox -mindepth 1 -delete
 ```
 
 ```bash
-cp -n /Users/martinhuemmecke/Desktop/art/art-studio/* ~/CatalogData/werkarchiv/inbox/
+cp -n /Users/martinhuemmecke/Desktop/art/bilder_jpg/* ~/CatalogData/werkarchiv/inbox/
 ```
+
+```bash
+cp -n /Users/martinhuemmecke/Desktop/art/video_mp4/* ~/CatalogData/werkarchiv/inbox/
+```
+
+```bash
+cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
+```
+
+```bash
+bash catalog/scripts/reset_and_rerun.sh
+```
+
+Oder Doppelklick: `catalog/Katalog-reset-starten.command` (nachdem Inbox gefüllt ist).
+
+Nur Ingest ohne Reset:
 
 ```bash
 cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
