@@ -27,6 +27,7 @@ for f in \
   export_art_studio_photos.sh \
   export_art_hooks_photos.sh \
   heic_jpg_to_jpg.sh \
+  sort_new_export_vs_original.sh \
   sync_photos_tools_mac.sh \
   sync_studio_mac.sh
 do

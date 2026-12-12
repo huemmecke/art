@@ -157,6 +157,25 @@ curl -fsSL "https://raw.githubusercontent.com/huemmecke/art/cursor/catalog-pipel
 bash catalog/scripts/sync_photos_tools_mac.sh
 ```
 
+## Neue Exporte gegen Runde 1 aussortieren
+
+Layout auf dem Desktop:
+
+| Ordner | Inhalt |
+|--------|--------|
+| `bilder_original` / `video_original` | erste Exportrunde |
+| `input` | neuer osxphotos-Lauf |
+| `bilder_neu` / `video_neu` | wirklich fehlende (per SHA-256) |
+| `input_schon_vorhanden` | Duplikate zur Runde 1 |
+
+```bash
+cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
+curl -fsSL "https://raw.githubusercontent.com/huemmecke/art/cursor/catalog-pipeline-board-de5c/catalog/scripts/sort_new_export_vs_original.sh" \
+  -o catalog/scripts/sort_new_export_vs_original.sh
+chmod +x catalog/scripts/sort_new_export_vs_original.sh
+bash catalog/scripts/sort_new_export_vs_original.sh
+```
+
 ## Weiter in die Katalog-Pipeline
 
 ```bash
