@@ -14,6 +14,8 @@ export type Work = {
     keywords?: string[];
     work_group?: string;
     technique?: string;
+    object_type?: string;
+    materials?: string[];
     series?: string | null;
     slug?: string;
     language?: string;
@@ -80,6 +82,8 @@ export type WorkPatch = {
   work_group?: string;
   year?: string | number;
   technique?: string;
+  object_type?: string;
+  materials?: string[];
   notes?: string;
   frontal_asset_id?: string | null;
   set_frontal?: string;

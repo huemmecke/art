@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { allMembers, isVideoMember, workTechnique, workTitle, workYear } from "@/lib/catalog-client";
 import { mediaUrl } from "@/lib/media";
+import { displayVocab, type ArchiveProfile } from "@/lib/vocab";
 import type { Work } from "@/lib/types";
 
 function MotifThumb({ work }: { work: Work }) {
@@ -20,19 +21,42 @@ function MotifThumb({ work }: { work: Work }) {
   return <img loading="lazy" alt="" src={url} />;
 }
 
-export function MotifGrid({ works }: { works: Work[] }) {
+export function MotifGrid({
+  works,
+  profile,
+}: {
+  works: Work[];
+  profile: ArchiveProfile | null;
+}) {
   const [filter, setFilter] = useState("");
+  const techniques = profile?.techniques;
+  const workGroups = profile?.work_groups;
+  const objectTypes = profile?.object_types;
+
   const list = useMemo(() => {
     const q = filter.trim().toLowerCase();
     if (!q) return works;
     return works.filter((w) => {
       const cat = w.catalog || {};
-      const hay = [w.work_id, cat.title, cat.description, workTechnique(w), workYear(w), ...(cat.keywords || [])]
+      const hay = [
+        w.work_id,
+        cat.title,
+        cat.description,
+        workTechnique(w),
+        displayVocab(techniques, workTechnique(w)),
+        cat.work_group,
+        displayVocab(workGroups, cat.work_group),
+        cat.object_type,
+        displayVocab(objectTypes, cat.object_type),
+        ...(cat.materials || []),
+        workYear(w),
+        ...(cat.keywords || []),
+      ]
         .join(" ")
         .toLowerCase();
       return hay.includes(q);
     });
-  }, [works, filter]);
+  }, [works, filter, techniques, workGroups, objectTypes]);
 
   return (
     <>
@@ -41,7 +65,7 @@ export function MotifGrid({ works }: { works: Work[] }) {
           type="search"
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          placeholder="Filter ID, Titel, Keywords…"
+          placeholder="Filter ID, Titel, Werkgruppe, Keywords…"
           autoComplete="off"
         />
         <span className="count">{list.length} Motive</span>
@@ -52,20 +76,26 @@ export function MotifGrid({ works }: { works: Work[] }) {
         </p>
       ) : (
         <div className="grid">
-          {list.map((w) => (
-            <Link key={w.work_id} href={`/katalog/${encodeURIComponent(w.work_id)}`} className="motif">
-              <div className="motif-thumb">
-                <MotifThumb work={w} />
-              </div>
-              <div className="motif-body">
-                <p className="motif-id">{w.work_id}</p>
-                <p className="motif-title">{workTitle(w) || "ohne Titel"}</p>
-                <p className="motif-meta">
-                  {allMembers(w).length} Medien · {workYear(w) || "—"} · {workTechnique(w) || "—"}
-                </p>
-              </div>
-            </Link>
-          ))}
+          {list.map((w) => {
+            const tech =
+              displayVocab(techniques, workTechnique(w)) || workTechnique(w) || "—";
+            const wg = displayVocab(workGroups, w.catalog?.work_group) || w.catalog?.work_group;
+            return (
+              <Link key={w.work_id} href={`/katalog/${encodeURIComponent(w.work_id)}`} className="motif">
+                <div className="motif-thumb">
+                  <MotifThumb work={w} />
+                </div>
+                <div className="motif-body">
+                  <p className="motif-id">{w.work_id}</p>
+                  <p className="motif-title">{workTitle(w) || "ohne Titel"}</p>
+                  <p className="motif-meta">
+                    {allMembers(w).length} Medien · {workYear(w) || "—"} · {tech}
+                    {wg ? ` · ${wg}` : ""}
+                  </p>
+                </div>
+              </Link>
+            );
+          })}
         </div>
       )}
     </>

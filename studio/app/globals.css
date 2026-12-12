@@ -394,6 +394,39 @@ a.motif {
   gap: var(--studio-space-3);
 }
 
+.vocab-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.vocab-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--studio-hairline);
+  border-radius: var(--studio-radius);
+  background: var(--studio-bg);
+  font-size: var(--studio-fs-sm);
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--studio-ink);
+  cursor: pointer;
+}
+
+.vocab-check.on {
+  border-color: var(--studio-hairline-strong);
+  background: var(--studio-bg-muted);
+}
+
+.vocab-check input {
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+
 .exif-block {
   margin-top: var(--studio-space-4);
   border-top: 1px solid var(--studio-hairline);

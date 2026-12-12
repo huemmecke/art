@@ -37,7 +37,9 @@ export function updateWork(payload: WorkPatch): Work {
   if (payload.title !== undefined) cat.title = payload.title;
   if (payload.description !== undefined) cat.description = payload.description;
   if (payload.keywords !== undefined) cat.keywords = payload.keywords;
-  if (payload.work_group) cat.work_group = payload.work_group;
+  if (payload.work_group !== undefined) cat.work_group = payload.work_group;
+  if (payload.object_type !== undefined) cat.object_type = payload.object_type;
+  if (payload.materials !== undefined) cat.materials = payload.materials;
   if (payload.also_on !== undefined) work.also_on = payload.also_on;
   if (payload.notes !== undefined) {
     work.enrichment = { ...(work.enrichment || {}), notes: payload.notes };
@@ -51,14 +53,14 @@ export function updateWork(payload: WorkPatch): Work {
     cy.needs_review = false;
   }
 
-  if (payload.technique) {
+  if (payload.technique !== undefined) {
     work.technique = {
       ...(work.technique || {}),
-      value: payload.technique,
+      value: payload.technique || null,
       source: "manual",
       needs_review: false,
     };
-    cat.technique = payload.technique;
+    cat.technique = payload.technique || "";
   }
 
   const capIn = payload.capture;

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { findTerm, termLabel, type ArchiveProfile, type VocabTerm } from "@/lib/vocab";
 import { allMembers, isVideoMember, workTechnique, workYear } from "@/lib/catalog-client";
 import { mediaUrl } from "@/lib/media";
 import type { MediaMember, Work } from "@/lib/types";
@@ -21,7 +22,55 @@ function parseGps(raw: string) {
   return { lat, lon };
 }
 
-export function WorkDetail({ initial }: { initial: Work }) {
+function controlledValue(terms: VocabTerm[] | undefined, raw: string): string {
+  if (!raw) return "";
+  const hit = findTerm(terms, raw);
+  return hit ? hit.id : raw;
+}
+
+function VocabSelect({
+  label,
+  value,
+  terms,
+  onChange,
+  allowEmpty = true,
+}: {
+  label: string;
+  value: string;
+  terms: VocabTerm[];
+  onChange: (id: string) => void;
+  allowEmpty?: boolean;
+}) {
+  const matched = findTerm(terms, value);
+  const orphan = value && !matched ? value : "";
+  return (
+    <div className="field">
+      <label>{label}</label>
+      <select value={matched ? matched.id : orphan || ""} onChange={(e) => onChange(e.target.value)}>
+        {allowEmpty ? <option value="">—</option> : null}
+        {orphan ? (
+          <option value={orphan}>
+            {orphan} (nicht im Archiv-Profil)
+          </option>
+        ) : null}
+        {terms.map((t) => (
+          <option key={t.id} value={t.id}>
+            {termLabel(t)}
+            {t.id !== termLabel(t) ? ` · ${t.id}` : ""}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+export function WorkDetail({
+  initial,
+  profile,
+}: {
+  initial: Work;
+  profile: ArchiveProfile | null;
+}) {
   const [work, setWork] = useState(initial);
   const members = useMemo(() => allMembers(work), [work]);
   const frontalId = work.presentation?.frontal_asset_id;
@@ -31,14 +80,28 @@ export function WorkDetail({ initial }: { initial: Work }) {
   const [flash, setFlash] = useState("");
   const [saving, setSaving] = useState(false);
 
+  const objectTypes = profile?.object_types || [];
+  const materialsList = profile?.materials || [];
+  const techniques = profile?.techniques || [];
+  const workGroups = profile?.work_groups || [];
+
   const cat = work.catalog || {};
   const cap = work.capture || {};
   const device = cap.device || {};
 
   const [title, setTitle] = useState(cat.title || "");
   const [year, setYear] = useState(workYear(work));
-  const [technique, setTechnique] = useState(workTechnique(work));
-  const [workGroup, setWorkGroup] = useState(cat.work_group || "");
+  const [technique, setTechnique] = useState(() => controlledValue(techniques, workTechnique(work)));
+  const [workGroup, setWorkGroup] = useState(() => controlledValue(workGroups, cat.work_group || ""));
+  const [objectType, setObjectType] = useState(() =>
+    controlledValue(objectTypes, cat.object_type || "")
+  );
+  const [materials, setMaterials] = useState<string[]>(() => {
+    const raw = cat.materials || [];
+    return raw
+      .map((m) => findTerm(materialsList, m)?.id || m)
+      .filter(Boolean);
+  });
   const [desc, setDesc] = useState(cat.description || "");
   const [keywords, setKeywords] = useState((cat.keywords || []).join(", "));
   const [alsoOn, setAlsoOn] = useState((work.also_on || []).join(", "));
@@ -60,8 +123,12 @@ export function WorkDetail({ initial }: { initial: Work }) {
     const d = capture.device || {};
     setTitle(c.title || "");
     setYear(workYear(next));
-    setTechnique(workTechnique(next));
-    setWorkGroup(c.work_group || "");
+    setTechnique(controlledValue(techniques, workTechnique(next)));
+    setWorkGroup(controlledValue(workGroups, c.work_group || ""));
+    setObjectType(controlledValue(objectTypes, c.object_type || ""));
+    setMaterials(
+      (c.materials || []).map((m) => findTerm(materialsList, m)?.id || m).filter(Boolean)
+    );
     setDesc(c.description || "");
     setKeywords((c.keywords || []).join(", "));
     setAlsoOn((next.also_on || []).join(", "));
@@ -70,6 +137,22 @@ export function WorkDetail({ initial }: { initial: Work }) {
     setDatetime(capture.datetime || "");
     setGps(gpsString(capture.location));
     setCamera([d.make, d.model].filter(Boolean).join(" "));
+  }
+
+  function onWorkGroupChange(id: string) {
+    setWorkGroup(id);
+    const wg = findTerm(workGroups, id);
+    if (!wg) return;
+    if (!objectType && wg.default_object_type) {
+      setObjectType(wg.default_object_type);
+    }
+    if (!materials.length && wg.default_materials?.length) {
+      setMaterials([...wg.default_materials]);
+    }
+  }
+
+  function toggleMaterial(id: string) {
+    setMaterials((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   }
 
   async function save(extra: Record<string, unknown> = {}) {
@@ -88,6 +171,8 @@ export function WorkDetail({ initial }: { initial: Work }) {
           .map((s) => s.trim())
           .filter(Boolean),
         work_group: workGroup.trim(),
+        object_type: objectType.trim(),
+        materials,
         year: year.trim(),
         technique: technique.trim(),
         notes,
@@ -128,12 +213,23 @@ export function WorkDetail({ initial }: { initial: Work }) {
     presentation: work.presentation || {},
     creation_year: work.creation_year || {},
     technique: work.technique || {},
+    object_type: work.catalog?.object_type,
+    materials: work.catalog?.materials,
   };
 
   return (
     <>
       <div className="back">
-        <Link href="/katalog" className="ghost" style={{ display: "inline-block", padding: "0.45rem 0.85rem", border: "1px solid var(--studio-hairline-strong)", borderRadius: "var(--studio-radius)" }}>
+        <Link
+          href="/katalog"
+          className="ghost"
+          style={{
+            display: "inline-block",
+            padding: "0.45rem 0.85rem",
+            border: "1px solid var(--studio-hairline-strong)",
+            borderRadius: "var(--studio-radius)",
+          }}
+        >
           ← alle Motive
         </Link>
       </div>
@@ -146,7 +242,8 @@ export function WorkDetail({ initial }: { initial: Work }) {
             {members.length ? (
               members.map((m) => {
                 const sel = selected?.asset_id === m.asset_id;
-                const isFrontal = m.asset_id === work.presentation?.frontal_asset_id || m.role === "frontal";
+                const isFrontal =
+                  m.asset_id === work.presentation?.frontal_asset_id || m.role === "frontal";
                 const url = mediaUrl(m.path);
                 return (
                   <button
@@ -177,6 +274,7 @@ export function WorkDetail({ initial }: { initial: Work }) {
           </div>
           <p className="motif-meta">
             Medium wählen für EXIF/Capture. Frontal-Asset-ID setzen oder Button nutzen.
+            {profile?.label ? ` · Profil: ${profile.label}` : ""}
           </p>
         </div>
 
@@ -196,16 +294,61 @@ export function WorkDetail({ initial }: { initial: Work }) {
               <input value={year} onChange={(e) => setYear(e.target.value)} />
             </div>
           </div>
-          <div className="field-row">
-            <div className="field">
-              <label>Technik</label>
-              <input value={technique} onChange={(e) => setTechnique(e.target.value)} />
+
+          {profile ? (
+            <>
+              <div className="field-row">
+                <VocabSelect
+                  label="Werkgruppe"
+                  value={workGroup}
+                  terms={workGroups}
+                  onChange={onWorkGroupChange}
+                />
+                <VocabSelect
+                  label="Objekttyp"
+                  value={objectType}
+                  terms={objectTypes}
+                  onChange={setObjectType}
+                />
+              </div>
+              <VocabSelect
+                label="Technik"
+                value={technique}
+                terms={techniques}
+                onChange={setTechnique}
+              />
+              <div className="field">
+                <label>Materialien</label>
+                <div className="vocab-checks">
+                  {materialsList.map((m) => {
+                    const checked = materials.includes(m.id);
+                    return (
+                      <label key={m.id} className={`vocab-check ${checked ? "on" : ""}`}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleMaterial(m.id)}
+                        />
+                        <span>{termLabel(m)}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="field-row">
+              <div className="field">
+                <label>Technik</label>
+                <input value={technique} onChange={(e) => setTechnique(e.target.value)} />
+              </div>
+              <div className="field">
+                <label>Work-Group</label>
+                <input value={workGroup} onChange={(e) => setWorkGroup(e.target.value)} />
+              </div>
             </div>
-            <div className="field">
-              <label>Work-Group</label>
-              <input value={workGroup} onChange={(e) => setWorkGroup(e.target.value)} />
-            </div>
-          </div>
+          )}
+
           <div className="field">
             <label>Beschreibung</label>
             <textarea value={desc} onChange={(e) => setDesc(e.target.value)} />
