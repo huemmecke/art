@@ -117,6 +117,12 @@ function freePort() {
 }
 
 async function main() {
+  const profileCandidates = [
+    path.join(studioRoot, "..", "catalog", "config", "archives", "mh.yaml"),
+    path.join(studioRoot, "config", "archive-profile.yaml"),
+  ];
+  const profilePath = profileCandidates.find((p) => fs.existsSync(p)) || null;
+
   console.log("");
   console.log("  Werkarchiv Studio (Next.js)");
   console.log(`  → ${url}/katalog`);
@@ -124,6 +130,9 @@ async function main() {
   console.log(`  Data root: ${dataRoot}`);
   console.log(
     `  catalog.json: ${catalogPath}${fs.existsSync(catalogPath) ? "" : "  (fehlt noch — Demo/leer ok)"}`
+  );
+  console.log(
+    `  Archiv-Profil: ${profilePath || "FEHLT — Dropdowns werden Freitext (sync catalog/config oder studio/config)"}`
   );
   console.log("");
 

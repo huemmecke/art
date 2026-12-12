@@ -60,7 +60,7 @@ if [[ ! -f "$tmp/art/studio/package.json" ]]; then
   exit 1
 fi
 
-mkdir -p "$ROOT/studio" "$ROOT/fonts" "$ROOT/scripts" "$ROOT/catalog/config"
+mkdir -p "$ROOT/studio" "$ROOT/fonts" "$ROOT/scripts" "$ROOT/catalog/config" "$ROOT/studio/config"
 copy_tree "$tmp/art/studio/" "$ROOT/studio/"
 if command -v rsync >/dev/null 2>&1; then
   rsync -a "$tmp/art/fonts/" "$ROOT/fonts/"
@@ -71,6 +71,15 @@ else
   mkdir -p "$ROOT/catalog/config"
   cp -a "$tmp/art/catalog/config/." "$ROOT/catalog/config/"
 fi
+# Garantiert: Profil auch unter studio/config (Dropdowns ohne catalog/config-Pfad)
+if [[ -f "$tmp/art/catalog/config/archives/mh.yaml" ]]; then
+  cp -f "$tmp/art/catalog/config/archives/mh.yaml" "$ROOT/studio/config/archive-profile.yaml"
+fi
+if [[ ! -f "$ROOT/studio/config/archive-profile.yaml" && -f "$ROOT/catalog/config/archives/mh.yaml" ]]; then
+  cp -f "$ROOT/catalog/config/archives/mh.yaml" "$ROOT/studio/config/archive-profile.yaml"
+fi
+echo "    Archiv-Profil: $ROOT/studio/config/archive-profile.yaml$([ -f "$ROOT/studio/config/archive-profile.yaml" ] && echo " OK" || echo " FEHLT")"
+echo "    Pipeline-Config: $ROOT/catalog/config/pipeline.yaml$([ -f "$ROOT/catalog/config/pipeline.yaml" ] && echo " OK" || echo " FEHLT")"
 
 # Root-Launcher + Docs + Foto-Export-Skript
 cp -f "$tmp/art/package.json" "$ROOT/package.json"

@@ -1,0 +1,298 @@
+# Archive profile — Martin Hümmecke (MH)
+# Schema pool: Linked Art recommended AAT subset + MH local extensions.
+# Vision freestyle → map onto these terms; store id + label (+ optional aat).
+#
+# Sources:
+#   https://linked.art/model/vocab/recommended/
+#   https://vocab.getty.edu/
+#   catalog/docs/naming.md
+
+schema: huemmecke.archive/v0
+archive_id: mh
+label: Martin Hümmecke — Werkarchiv
+language: de
+updated_at: "2026-12-12"
+
+identity:
+  artist_prefix: MH
+  artist_name: Martin Hümmecke
+  uid_length: 8
+  # Auto (Kamera-Batch): MH-{year}-{uid}
+  auto_id_scheme: "MH-{year}-{uid}"
+  # Kanonisch (nach Review): MH-{year}-{wg}[-{vol}]-{slug}[-{nr}]
+  canonical_id_scheme: "MH-{year}-{wg}[-{vol}]-{slug}[-{nr}]"
+  id_types:
+    - id: local_number
+      label: Lokale Werk-ID
+      aat: "http://vocab.getty.edu/aat/300404621"
+    - id: system_number
+      label: System-ID / Content-UID
+      aat: "http://vocab.getty.edu/aat/300435704"
+
+policy:
+  year_min: 1980
+  year_max: 2100
+  description_is_freetext: true
+  keywords_mode: hybrid   # free + optional map to local tags
+  controlled_fields:
+    - object_type
+    - materials
+    - techniques
+    - work_group
+  # Vision schreibt Freitext; kanonische Felder nur aus diesem Profil
+  vision_maps_to: controlled_fields
+
+vocab_sources:
+  primary: linked_art_aat
+  linked_art:
+    required: "https://linked.art/model/vocab/required/"
+    recommended: "https://linked.art/model/vocab/recommended/"
+  aat_base: "http://vocab.getty.edu/aat/"
+
+# ─── Object types (Linked Art recommended + MH extensions) ───────────────────
+# meta-type: Type of Work aat:300435443
+object_types:
+  - id: painting
+    label_de: Malerei
+    label_en: painting
+    aat: "http://vocab.getty.edu/aat/300033618"
+    source: linked_art_recommended
+    aliases: [malerei, gemälde, painting, ölbild]
+  - id: drawing
+    label_de: Zeichnung
+    label_en: drawing
+    aat: "http://vocab.getty.edu/aat/300033973"
+    source: linked_art_recommended
+    aliases: [zeichnung, drawing]
+  - id: print
+    label_de: Druckgrafik
+    label_en: print
+    aat: "http://vocab.getty.edu/aat/300041273"
+    source: linked_art_recommended
+    aliases: [druck, print, druckgrafik]
+  - id: lithograph
+    label_de: Lithografie
+    label_en: lithograph
+    aat: "http://vocab.getty.edu/aat/300041379"
+    source: linked_art_recommended
+    aliases: [lithografie, lithographie, lithograph]
+  - id: sculpture
+    label_de: Skulptur
+    label_en: sculpture
+    aat: "http://vocab.getty.edu/aat/300047090"
+    source: linked_art_recommended
+    aliases: [skulptur, plastik, sculpture]
+  - id: photograph
+    label_de: Fotografie
+    label_en: photograph
+    aat: "http://vocab.getty.edu/aat/300046300"
+    source: linked_art_recommended
+    aliases: [foto, fotografie, photograph, photography]
+  - id: collage
+    label_de: Collage
+    label_en: collage
+    aat: "http://vocab.getty.edu/aat/300033963"
+    source: aat_extension
+    aliases: [collage, collagearbeit]
+  - id: video_art
+    label_de: Videokunst
+    label_en: video art
+    aat: "http://vocab.getty.edu/aat/300102067"
+    source: aat_extension
+    aliases: [video, videokunst, video art, timelapse, time-lapse]
+
+# ─── Materials (Linked Art recommended core + MH studio materials) ───────────
+materials:
+  # Linked Art recommended
+  - id: paper
+    label_de: Papier
+    label_en: paper
+    aat: "http://vocab.getty.edu/aat/300014109"
+    source: linked_art_recommended
+    aliases: [papier, paper]
+  - id: cardboard
+    label_de: Karton
+    label_en: cardboard
+    aat: "http://vocab.getty.edu/aat/300014224"
+    source: aat_extension
+    aliases: [karton, kraftkarton, pappe, cardboard, kraft board]
+  - id: canvas
+    label_de: Leinwand
+    label_en: canvas
+    aat: "http://vocab.getty.edu/aat/300014078"
+    source: linked_art_recommended
+    aliases: [leinwand, canvas]
+  - id: wood
+    label_de: Holz
+    label_en: wood
+    aat: "http://vocab.getty.edu/aat/300011914"
+    source: linked_art_recommended
+    aliases: [holz, wood]
+  - id: ink
+    label_de: Tusche / Tinte
+    label_en: ink
+    aat: "http://vocab.getty.edu/aat/300015012"
+    source: linked_art_recommended
+    aliases: [tusche, tinte, ink]
+  - id: graphite
+    label_de: Graphit
+    label_en: graphite
+    aat: "http://vocab.getty.edu/aat/300011098"
+    source: linked_art_recommended
+    aliases: [graphit, bleistift, graphite, pencil]
+  - id: chalk
+    label_de: Kreide
+    label_en: chalk
+    aat: "http://vocab.getty.edu/aat/300011727"
+    source: linked_art_recommended
+    aliases: [kreide, chalk]
+  - id: oil_paint
+    label_de: Ölfarbe
+    label_en: oil paint
+    aat: "http://vocab.getty.edu/aat/300015050"
+    source: linked_art_recommended
+    aliases: [öl, oelfarbe, ölfarbe, oil, oil paint]
+  - id: watercolor
+    label_de: Aquarell
+    label_en: watercolor
+    aat: "http://vocab.getty.edu/aat/300015045"
+    source: linked_art_recommended
+    aliases: [aquarell, watercolor, watercolour]
+  - id: tempera
+    label_de: Tempera
+    label_en: tempera
+    aat: "http://vocab.getty.edu/aat/300015062"
+    source: linked_art_recommended
+    aliases: [tempera]
+  - id: acrylic_paint
+    label_de: Acrylfarbe
+    label_en: acrylic paint
+    aat: "http://vocab.getty.edu/aat/300015058"
+    source: aat_extension
+    aliases: [acryl, acrylfarbe, acrylic, acrylic paint]
+  - id: mixed_media
+    label_de: Mischtechnik / Mixed Media
+    label_en: mixed media
+    aat: "http://vocab.getty.edu/aat/300163347"
+    source: aat_extension
+    aliases: [mischtechnik, mixed media, mixed-media]
+  - id: bronze
+    label_de: Bronze
+    label_en: bronze
+    aat: "http://vocab.getty.edu/aat/300010957"
+    source: linked_art_recommended
+    aliases: [bronze]
+  - id: plaster
+    label_de: Gips
+    label_en: plaster
+    aat: "http://vocab.getty.edu/aat/300014922"
+    source: linked_art_recommended
+    aliases: [gips, plaster]
+  - id: metal
+    label_de: Metall
+    label_en: metal
+    aat: "http://vocab.getty.edu/aat/300010900"
+    source: linked_art_recommended
+    aliases: [metall, metal]
+  - id: glass
+    label_de: Glas
+    label_en: glass
+    aat: "http://vocab.getty.edu/aat/300010797"
+    source: linked_art_recommended
+    aliases: [glas, glass]
+  - id: stone
+    label_de: Stein
+    label_en: stone
+    aat: "http://vocab.getty.edu/aat/300011176"
+    source: linked_art_recommended
+    aliases: [stein, stone]
+  - id: clay
+    label_de: Ton
+    label_en: clay
+    aat: "http://vocab.getty.edu/aat/300010439"
+    source: linked_art_recommended
+    aliases: [ton, clay]
+
+# ─── Techniques (process; often overlaps materials in studio speech) ─────────
+techniques:
+  - id: acrylic_painting
+    label_de: Acrylmalerei
+    label_en: acrylic painting
+    aat: "http://vocab.getty.edu/aat/300182574"
+    source: aat_extension
+    aliases: [acrylmalerei, acrylic painting]
+  - id: collage_technique
+    label_de: Collagieren
+    label_en: collage technique
+    aat: "http://vocab.getty.edu/aat/300138699"
+    source: aat_extension
+    aliases: [collagieren, collage technique]
+  - id: drawing_technique
+    label_de: Zeichnen
+    label_en: drawing (image-making)
+    aat: "http://vocab.getty.edu/aat/300054196"
+    source: aat_extension
+    aliases: [zeichnen, drawing technique]
+  - id: printmaking
+    label_de: Druckgrafik (Verfahren)
+    label_en: printmaking
+    aat: "http://vocab.getty.edu/aat/300131119"
+    source: aat_extension
+    aliases: [druckverfahren, printmaking]
+
+# ─── Work groups (LOCAL — no official thesaurus) ─────────────────────────────
+# Codes from catalog/docs/naming.md — artist-scoped like openCR tags.
+work_groups:
+  - id: ARTC
+    label: Kraftkarton-Artcards
+    slug: artcards
+    has_volume: true
+    default_object_type: collage
+    default_materials: [cardboard, acrylic_paint, mixed_media]
+  - id: PRINT
+    label: Rote Serie / Prints
+    slug: print
+    has_volume: false
+    default_object_type: print
+    default_materials: [paper, ink]
+  - id: WQT
+    label: won't quit tryin'
+    slug: wont-quit-tryin
+    has_volume: false
+  - id: INNR
+    label: Inner Times
+    slug: inner-times
+    has_volume: false
+  - id: LETR
+    label: Letter Landscapes
+    slug: letter-landscapes
+    has_volume: false
+  - id: TL
+    label: Timelapse / Prozessvideo
+    slug: timelapse
+    has_volume: false
+    default_object_type: video_art
+  - id: MISC
+    label: noch unzugeordnet
+    slug: misc
+    has_volume: false
+
+# ─── Media roles (asset members in catalog.json) ─────────────────────────────
+media_roles:
+  - id: still
+    label: Still / Aufnahme
+  - id: frontal
+    label: Frontalansicht
+  - id: framed
+    label: Gerahmte Ableitung
+  - id: video
+    label: Video / Timelapse
+
+# Statement types used when exporting / structuring catalog text (Linked Art)
+statement_types:
+  description:
+    aat: "http://vocab.getty.edu/aat/300435416"
+  materials_statement:
+    aat: "http://vocab.getty.edu/aat/300435429"
+  dimensions_statement:
+    aat: "http://vocab.getty.edu/aat/300435430"

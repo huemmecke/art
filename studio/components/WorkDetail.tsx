@@ -337,16 +337,26 @@ export function WorkDetail({
               </div>
             </>
           ) : (
-            <div className="field-row">
-              <div className="field">
-                <label>Technik</label>
-                <input value={technique} onChange={(e) => setTechnique(e.target.value)} />
+            <>
+              <p className="motif-meta" style={{ color: "#a33", marginBottom: "0.75rem" }}>
+                Archiv-Profil fehlt — Felder sind Freitext. Bitte sync + Studio neu starten:
+                <br />
+                <code>bash catalog/scripts/sync_studio_mac.sh</code> · dann{" "}
+                <code>npm run studio</code>
+                <br />
+                Check: <code>curl -s http://127.0.0.1:8787/api/info | grep archive_profile</code>
+              </p>
+              <div className="field-row">
+                <div className="field">
+                  <label>Technik</label>
+                  <input value={technique} onChange={(e) => setTechnique(e.target.value)} />
+                </div>
+                <div className="field">
+                  <label>Work-Group</label>
+                  <input value={workGroup} onChange={(e) => setWorkGroup(e.target.value)} />
+                </div>
               </div>
-              <div className="field">
-                <label>Work-Group</label>
-                <input value={workGroup} onChange={(e) => setWorkGroup(e.target.value)} />
-              </div>
-            </div>
+            </>
           )}
 
           <div className="field">
