@@ -11,13 +11,13 @@
         "work_group": "ARTC",
         "object_type": "collage",
         "materials": ["cardboard", "acrylic_paint", "mixed_media"],
-        "technique": "collage",
+        "technique": "collage_technique",
         "description": "Fixture für Studio-Smoke-Test — Vocab-Dropdowns aus mh.yaml.",
         "keywords": ["demo", "studio", "artcards"],
         "language": "de"
       },
       "creation_year": { "value": 2022, "source": "manual", "needs_review": false },
-      "technique": { "value": "collage", "source": "manual", "needs_review": false },
+      "technique": { "value": "collage_technique", "source": "manual", "needs_review": false },
       "also_on": [],
       "capture": {
         "datetime": "2022-03-15T19:21:38+01:00",
