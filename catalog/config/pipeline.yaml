@@ -3,7 +3,12 @@
 data_root: ~/CatalogData   # außerhalb von git empfohlen
 pilot_inbox: uploads/huemmecke-art/inbox
 
+# Archiv-Profil: kontrollierte Konstanten (AAT + lokale Werkgruppen)
+# Siehe config/archives/mh.yaml und docs/archive-profile.md
+archive_profile: archives/mh.yaml
+
 # Künstler-Namensraum: IDs sind unique pro Präfix (nie ohne, nie geteilt)
+# Vollständige identity + Vocabularies: archive_profile (unten nur Defaults/Fallback)
 identity:
   artist_prefix: MH
   uid_length: 8

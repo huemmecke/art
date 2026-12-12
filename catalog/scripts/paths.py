@@ -12,6 +12,7 @@ except ImportError:  # pragma: no cover
 
 CATALOG_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_CONFIG = CATALOG_ROOT / "config" / "pipeline.yaml"
+ARCHIVES_DIR = CATALOG_ROOT / "config" / "archives"
 
 
 def expand_path(value: str | Path) -> Path:
@@ -25,6 +26,57 @@ def load_pipeline_config(config_path: Path | None = None) -> dict:
     with path.open(encoding="utf-8") as f:
         data = yaml.safe_load(f) or {}
     return data
+
+
+def archive_profile_path(config: dict | None = None) -> Path | None:
+    """Resolve archive profile YAML relative to catalog/config/."""
+    cfg = config if config is not None else load_pipeline_config()
+    rel = cfg.get("archive_profile")
+    if not rel:
+        return None
+    path = Path(str(rel))
+    if not path.is_absolute():
+        path = CATALOG_ROOT / "config" / path
+    return path
+
+
+def load_archive_profile(config: dict | None = None) -> dict | None:
+    """Load archive constants (AAT pool + local work groups). Returns None if unset."""
+    if yaml is None:
+        raise RuntimeError("PyYAML fehlt. pip install pyyaml")
+    path = archive_profile_path(config)
+    if path is None:
+        return None
+    if not path.is_file():
+        raise FileNotFoundError(f"archive_profile fehlt: {path}")
+    with path.open(encoding="utf-8") as f:
+        return yaml.safe_load(f) or {}
+
+
+def resolve_vocab_term(profile: dict, field: str, raw: str) -> dict | None:
+    """Map freestyle / alias text onto a controlled term from the archive profile.
+
+    field: object_types | materials | techniques | work_groups
+    Returns the matching term dict or None.
+    """
+    if not profile or not raw:
+        return None
+    needle = str(raw).strip().lower()
+    if not needle:
+        return None
+    terms = profile.get(field) or []
+    for term in terms:
+        candidates = [
+            str(term.get("id") or ""),
+            str(term.get("label") or ""),
+            str(term.get("label_de") or ""),
+            str(term.get("label_en") or ""),
+            str(term.get("slug") or ""),
+            *[str(a) for a in (term.get("aliases") or [])],
+        ]
+        if any(c.strip().lower() == needle for c in candidates if c):
+            return term
+    return None
 
 
 def data_root(config: dict | None = None) -> Path:

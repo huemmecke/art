@@ -13,6 +13,7 @@ Lokale Pipeline auf dem Mac Mini für Fotos und Videos der Werke (Martin Hümmec
 | Studio UI (Next.js) | iCloud `…/werkarchiv/studio/` → `npm run studio` → :8787 |
 | Apple-Album → Desktop | [apple-photos-export.md](apple-photos-export.md) · `export_art_studio_photos.sh` |
 | Neustart-Cheat-Sheet | [mac-quickstart.md](mac-quickstart.md) · Root-`README.md` |
+| Archiv-Konstanten (AAT + WG) | [archive-profile.md](archive-profile.md) · `config/archives/mh.yaml` |
 
 **Dateiname = ID only.** Titel, Keywords, Datum, GPS, `also_on`, Frontal → nur JSON.
 
