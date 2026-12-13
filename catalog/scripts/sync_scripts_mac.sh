@@ -6,7 +6,7 @@ set -euo pipefail
 
 BRANCH="${CATALOG_BRANCH:-cursor/video-still-link-de5c}"
 # Default: fester Commit — Branch-Namen cachen bei raw.githubusercontent oft alt
-REF="${CATALOG_SCRIPTS_REF:-70c4f67fc50219c5b9b1bd73e59d06059d86704a}"
+REF="${CATALOG_SCRIPTS_REF:-af074e3e69fd64b3805e4c4a320dc3c50bb6d98e}"
 BASE="https://raw.githubusercontent.com/huemmecke/art/${REF}/catalog/scripts"
 CFG_BASE="https://raw.githubusercontent.com/huemmecke/art/${REF}/catalog/config"
 
