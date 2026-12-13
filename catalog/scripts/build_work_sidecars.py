@@ -19,6 +19,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from paths import CATALOG_ROOT, data_root, load_pipeline_config
+from video_link import link_videos_to_clusters
 from visual_group import cluster_paths
 from wv import WorkRef, parse_legacy_path
 
@@ -339,6 +340,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=True,
         help="Ausschnitte derselben Arbeit per ORB/Homographie clustern (default: an)",
     )
+    p.add_argument(
+        "--link-videos",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Videos per Live-Photo-Stem / Keyframes an Still-Cluster hängen (default: an)",
+    )
     p.add_argument("--split", action="store_true")
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--config", type=Path)
@@ -399,6 +406,7 @@ def main() -> None:
     print(
         f"  media:   {len(media)} stills={len(stills)} videos={len(videos)} "
         f"visual={'on' if use_visual else 'off'} "
+        f"link-videos={'on' if args.link_videos else 'off'} "
         f"rename={'on' if args.rename else 'off'}"
         f"{'  DRY-RUN' if args.dry_run else ''}"
     )
@@ -424,6 +432,64 @@ def main() -> None:
         ref = parse_legacy_path(p.name)
         framed_by_stem[ref.work_id].append(p)
 
+    # Videos deduplizieren (ready/ bevorzugen)
+    video_by_name: dict[str, Path] = {}
+    for vp in videos:
+        key = vp.name.lower()
+        prev = video_by_name.get(key)
+        if prev is None:
+            video_by_name[key] = vp
+            continue
+        prev_in_ready = "ready" in prev.parts
+        cur_in_ready = "ready" in vp.parts
+        if cur_in_ready and not prev_in_ready:
+            video_by_name[key] = vp
+
+    preferred_resolved = {p.resolve() for p in video_by_name.values()}
+    for vp in videos:
+        if vp.resolve() in preferred_resolved:
+            continue
+        if "ready" in vp.parts:
+            continue
+        if args.rename and not args.dry_run and vp.is_file():
+            print(f"    rm orphan duplicate {vp}")
+            vp.unlink()
+        elif args.dry_run:
+            print(f"    dry-rm orphan duplicate {vp}")
+
+    video_list = sorted(video_by_name.values(), key=lambda p: p.name.lower())
+    video_cfg = config.get("video") or {}
+    link_cfg = video_cfg.get("link_to_stills") or {}
+    use_video_link = (
+        args.link_videos
+        and bool(link_cfg.get("enabled", True))
+        and bool(clusters)
+        and bool(video_list)
+    )
+    videos_by_cluster: dict[int, list[tuple[Path, str, float]]] = defaultdict(list)
+    linked_videos: set[Path] = set()
+    if use_video_link:
+        kf_root = out_root / "derivatives" / "keyframes"
+        if not args.dry_run:
+            kf_root.mkdir(parents=True, exist_ok=True)
+        links = link_videos_to_clusters(
+            video_list,
+            clusters,
+            visual_cfg=visual_cfg,
+            every_sec=float(video_cfg.get("keyframe_every_sec") or 5),
+            max_frames=int(link_cfg.get("keyframe_max") or video_cfg.get("keyframe_max") or 4),
+            min_score=float(link_cfg.get("min_score") or visual_cfg.get("min_score") or 0.70),
+            prefer_filename=bool(link_cfg.get("prefer_filename", True)),
+            keyframe_root=kf_root if not args.dry_run else None,
+            do_visual=not args.dry_run,
+        )
+        for vp, (ci, method, score) in links.items():
+            videos_by_cluster[ci].append((vp, method, score))
+            linked_videos.add(vp.resolve())
+        print(
+            f"  video-link: {len(linked_videos)}/{len(video_list)} Videos an Still-Cluster"
+        )
+
     old = load_catalog(catalog_path)
     old_works = {
         w["work_id"]: w
@@ -436,7 +502,7 @@ def main() -> None:
     asset_n = 0
     used_work_ids: set[str] = set()
 
-    for cluster in clusters:
+    for cluster_idx, cluster in enumerate(clusters):
         work_id = choose_work_id(cluster)
         if work_id in used_work_ids:
             work_id = f"{work_id}-{uuid.uuid4().hex[:4]}"
@@ -463,6 +529,11 @@ def main() -> None:
             if stem in member_stems or stem == work_id:
                 cluster_framed.extend(flist)
 
+        cluster_videos = sorted(
+            videos_by_cluster.get(cluster_idx, []),
+            key=lambda t: t[0].name.lower(),
+        )
+
         # Flat: work/ready/{work_id}.ext, {work_id}__vN.ext, …
         rename_items: list[tuple[Path, str, int]] = []
         rename_items.append((primary, work_id, 0))
@@ -470,6 +541,10 @@ def main() -> None:
             rename_items.append((vp, f"{work_id}__v{i}", i))
         for i, fp in enumerate(cluster_framed):
             rename_items.append((fp, f"{work_id}__framed" if i == 0 else f"{work_id}__framed{i}", 0))
+        for i, (vp, _method, _score) in enumerate(cluster_videos):
+            # Erstes Video teilt Stem mit Primary (IMG.jpg + IMG.mp4); weitere __videoN
+            aid = work_id if i == 0 else f"{work_id}__video{i}"
+            rename_items.append((vp, aid, i))
 
         planned = rename_plan(rename_items, ready_root if args.rename else primary.parent)
         if not args.rename:
@@ -483,17 +558,34 @@ def main() -> None:
 
         still_members = []
         framed_members = []
+        video_members = []
+        video_methods: list[str] = []
         for final_path, aid, v_idx, _ren in finals:
             # legacy: original name before rename — from planned src
-            legacy = next(s.name for s, d, a, v in planned if a == aid)
+            legacy = next(s.name for s, d, a, v in planned if a == aid and s.suffix.lower() == final_path.suffix.lower())
+            if final_path.suffix.lower() in VIDEO_EXTS:
+                role = "video"
+            elif "__framed" in aid:
+                role = "framed"
+            else:
+                role = "still"
             entry = {
                 "asset_id": aid,
                 "path": path_str(final_path, path_root),
                 "legacy_name": legacy,
-                "role": "framed" if "__framed" in aid else "still",
+                "role": role,
                 "variant_index": v_idx,
             }
-            if entry["role"] == "framed":
+            if role == "video":
+                video_members.append(entry)
+                for src_v, method, _sc in cluster_videos:
+                    if src_v.name == legacy or src_v.resolve() == Path(legacy).resolve():
+                        video_methods.append(method)
+                        break
+                else:
+                    if cluster_videos:
+                        video_methods.append(cluster_videos[min(v_idx, len(cluster_videos) - 1)][1])
+            elif role == "framed":
                 framed_members.append(entry)
             else:
                 still_members.append(entry)
@@ -507,6 +599,13 @@ def main() -> None:
         )
         if len(cluster) > 1 and not use_visual:
             notes = "Dateiname-Gruppe"
+        if video_members:
+            methods = ", ".join(sorted(set(video_methods))) or "auto"
+            extra = f"Video gelinkt ({methods})"
+            notes = f"{notes}; {extra}" if notes else extra
+        group_method = "visual+filename" if use_visual else "filename"
+        if video_members:
+            group_method = f"{group_method}+video"
         work = {
             "work_id": work_id,
             "catalog": {
@@ -525,55 +624,31 @@ def main() -> None:
             "members": {
                 "stills": still_members,
                 "framed": framed_members,
-                "videos": [],
+                "videos": video_members,
             },
             "enrichment": {
                 "year_needs_review": True,
                 "technique_needs_review": True,
                 "link_videos_needs_review": False,
                 "notes": notes,
-                "group_method": "visual+filename" if use_visual else "filename",
+                "group_method": group_method,
             },
         }
         work = preserve_enrichment(old_works, work)
         works_out.append(work)
         print(
             f"  · {work_id}  stills={len(still_members)} "
-            f"framed={len(framed_members)}  "
+            f"framed={len(framed_members)}  videos={len(video_members)}  "
             f"[{work['enrichment']['group_method']}]"
         )
 
         if args.split and not args.dry_run:
             write_json(out_root / "sidecars" / "works" / f"{work_id}.json", work)
 
-    # Videos: eigene Werke (noch nicht auto an Still gelinkt), aber wie Stills nach ready/
-    # Dedup: gleicher Dateiname → ready/ bevorzugen; Root-Duplikate danach entfernen
-    video_by_name: dict[str, Path] = {}
-    for vp in videos:
-        key = vp.name.lower()
-        prev = video_by_name.get(key)
-        if prev is None:
-            video_by_name[key] = vp
+    # Unmatched videos: eigene Werke (Review-Flag)
+    for vp in video_list:
+        if vp.resolve() in linked_videos:
             continue
-        prev_in_ready = "ready" in prev.parts
-        cur_in_ready = "ready" in vp.parts
-        if cur_in_ready and not prev_in_ready:
-            video_by_name[key] = vp
-
-    # Orphans: gleiche Datei noch lose in work/, obwohl ready/-Kopie bevorzugt wird
-    preferred_resolved = {p.resolve() for p in video_by_name.values()}
-    for vp in videos:
-        if vp.resolve() in preferred_resolved:
-            continue
-        if "ready" in vp.parts:
-            continue
-        if args.rename and not args.dry_run and vp.is_file():
-            print(f"    rm orphan duplicate {vp}")
-            vp.unlink()
-        elif args.dry_run:
-            print(f"    dry-rm orphan duplicate {vp}")
-
-    for vp in sorted(video_by_name.values(), key=lambda p: p.name.lower()):
         ref = parse_legacy_path(vp.name)
         wid = re.sub(r"__v\d+$", "", ref.work_id, flags=re.I)
         if wid in used_work_ids:
@@ -631,7 +706,7 @@ def main() -> None:
             }
         )
         asset_n += 1
-        print(f"  · {wid}  videos=1  [filename→ready]")
+        print(f"  · {wid}  videos=1  [unmatched→ready]")
 
     # Safety net: Nested ready/{id}/ flach legen + lose work/* → ready/{id}.ext
     work_root = out_root / "work"

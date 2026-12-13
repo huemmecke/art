@@ -63,8 +63,21 @@ python catalog/scripts/assign_work_ids.py       # QuickTime → Jahr/GPS + MH-ID
 }
 ```
 
+## Video ↔ Still Auto-Link
+
+`build_work_sidecars.py` hängt Videos an Still-Cluster:
+
+1. **Dateiname / Live Photo** — gleicher Kamerastamm (`IMG_1234.jpg` + `IMG_1234.mp4`)
+2. **Keyframes** — bis zu `keyframe_max` Snapshots (Anfang / Mitte / Ende, plus Raster aus `keyframe_every_sec`), ORB/Crop gegen das Primary-Still jedes Clusters
+
+Treffer landen unter `members.videos` desselben Werks (`{id}.mp4` neben `{id}.jpg`).  
+Ohne Treffer: eigenes Werk mit `link_videos_needs_review: true`.
+
+Keyframes: `derivatives/keyframes/{video_stem}/kf_*.jpg`  
+Config: `pipeline.yaml` → `video.link_to_stills`. Abschalten: `--no-link-videos`.
+
 ## Noch offen (M5 / T009)
 
-Proxy, Poster, Keyframes und Auto-Link Video↔Still. Metadaten-Lesen ist erledigt (T016).
+Proxy-MP4 und Poster-Ableitung. Metadaten-Lesen (T016) und Auto-Link Keyframes sind erledigt.
 
 Abhängigkeit: `ffmpeg`/`ffprobe` (siehe `docs/mac-setup.md`).
