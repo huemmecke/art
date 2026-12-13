@@ -24,9 +24,9 @@ MOV/MP4 liefern auf dem iPhone brauchbare **Aufnahmezeit + GPS**. Das ist jetzt 
 
 ## Offen
 
-1. T009 Proxy/Poster/Keyframes
-2. Video↔Still Auto-Link (`link_videos_needs_review`)
-3. Vision auf Keyframes (nicht auf Roh-MOV)
+1. T009 Proxy/Poster (Keyframes + Auto-Link Video↔Still erledigt in `video_link.py`)
+2. Vision auf Keyframes (nicht auf Roh-MOV) — optional später
+3. Manuelles Nachpflegen nur noch für unmatched Videos (`link_videos_needs_review`)
 
 ## Milestone-Stand (Ausschnitt)
 

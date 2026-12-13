@@ -78,7 +78,14 @@ video:
   proxy:
     video_bitrate: 2500k
     max_side: 1280
+  # Snapshots für Auto-Link Video↔Still (nicht nur Frame 0)
   keyframe_every_sec: 5
+  keyframe_max: 4
+  link_to_stills:
+    enabled: true
+    prefer_filename: true   # Live Photo: IMG_1234.jpg + IMG_1234.mp4
+    min_score: 0.70         # ORB/Crop wie grouping.visual
+    keyframe_max: 4         # Anfang / Mitte / Ende der Timeline
 
 # Frontal: nur nahezu frontale Stills → Entzerrung + Freistellen (PNG)
 # skew 0 = Rechteck in der Bildebene; höher = Schrägsicht → unavailable
