@@ -4,10 +4,11 @@
 #   bash catalog/scripts/sync_scripts_mac.sh
 set -euo pipefail
 
-BRANCH="${CATALOG_BRANCH:-cursor/catalog-pipeline-board-de5c}"
-# Default: fester Commit (flat ready/) — Branch-Namen cachen bei raw.githubusercontent oft alt
-REF="${CATALOG_SCRIPTS_REF:-61a986ef44014d8eab23b44a1843b029ba868f34}"
+BRANCH="${CATALOG_BRANCH:-cursor/video-still-link-de5c}"
+# Default: fester Commit — Branch-Namen cachen bei raw.githubusercontent oft alt
+REF="${CATALOG_SCRIPTS_REF:-70c4f67fc50219c5b9b1bd73e59d06059d86704a}"
 BASE="https://raw.githubusercontent.com/huemmecke/art/${REF}/catalog/scripts"
+CFG_BASE="https://raw.githubusercontent.com/huemmecke/art/${REF}/catalog/config"
 
 if [[ -n "${CATALOG_SCRIPTS_DIR:-}" ]]; then
   SCRIPTS="$CATALOG_SCRIPTS_DIR"
@@ -21,34 +22,36 @@ else
   exit 1
 fi
 
-mkdir -p "$SCRIPTS"
+ROOT="$(cd "$SCRIPTS/.." && pwd)"
+mkdir -p "$SCRIPTS" "$ROOT/config"
 echo "Ziel: $SCRIPTS"
 echo "Ref:  $REF"
-for f in paths.py wv.py media_meta.py visual_group.py ingest.py assign_ids.py build_work_sidecars.py vision_enrich.py assign_work_ids.py apply_vision_ids.py frontal_extract.py review_ui.py qr_scan.py board.py reset_and_rerun.sh sync_scripts_mac.sh; do
+for f in paths.py wv.py media_meta.py visual_group.py video_link.py ingest.py assign_ids.py build_work_sidecars.py vision_enrich.py assign_work_ids.py apply_vision_ids.py frontal_extract.py review_ui.py qr_scan.py board.py reset_and_rerun.sh sync_scripts_mac.sh; do
   echo "→ $f"
   curl -fsSL -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' \
     "$BASE/$f?$(date +%s)" -o "$SCRIPTS/$f"
 done
+echo "→ pipeline.yaml"
+curl -fsSL -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' \
+  "$CFG_BASE/pipeline.yaml?$(date +%s)" -o "$ROOT/config/pipeline.yaml"
 chmod +x "$SCRIPTS"/*.py "$SCRIPTS"/*.sh 2>/dev/null || true
 
-if ! grep -q "PIPELINE_LAYOUT=flat-ready-v1" "$SCRIPTS/build_work_sidecars.py" \
-  && ! grep -q "flatten_ready_subdirs" "$SCRIPTS/build_work_sidecars.py"; then
+if ! grep -q "flatten_ready_subdirs" "$SCRIPTS/build_work_sidecars.py"; then
   echo "FEHLER: Sync hat keinen flat-ready Stand geladen (ref=$REF)" >&2
   exit 1
 fi
-
-# Nach diesem Commit kommt der Banner; bis dahin reicht flatten_ready_subdirs
-if grep -q "flatten_ready_subdirs" "$SCRIPTS/build_work_sidecars.py"; then
-  echo "OK: flat ready/ Script geladen"
-else
-  echo "FEHLER: flatten_ready_subdirs fehlt" >&2
+if ! grep -q "link_videos_to_clusters" "$SCRIPTS/build_work_sidecars.py"; then
+  echo "FEHLER: video-link fehlt in build_work_sidecars.py (ref=$REF)" >&2
+  exit 1
+fi
+if [[ ! -f "$SCRIPTS/video_link.py" ]]; then
+  echo "FEHLER: video_link.py fehlt" >&2
   exit 1
 fi
 
+echo "OK: flat ready/ + video-link geladen"
 echo
-echo "Prüfen:"
-echo "  grep PIPELINE_LAYOUT catalog/scripts/build_work_sidecars.py || grep flatten_ready catalog/scripts/build_work_sidecars.py | head"
-echo "Dann:"
-echo "  source catalog/config/local-paths.env && source catalog/.venv/bin/activate"
-echo "  bash catalog/scripts/reset_and_rerun.sh"
-echo "In der Ausgabe MUSS stehen: PIPELINE_LAYOUT=flat-ready-v1  (nach nächstem Sync mit neuem Commit)"
+echo "Dann (venv + Sidecar-Rebuild auf bestehendem ready/):"
+echo "  source catalog/config/local-paths.env"
+echo "  source catalog/.venv/bin/activate"
+echo "  python catalog/scripts/build_work_sidecars.py"
