@@ -32,6 +32,17 @@ VARIANT_RE = re.compile(
     re.IGNORECASE,
 )
 CAMERA_RE = re.compile(r"^(IMG|DSC|_DSC|DCIM)[_-]?\d+", re.IGNORECASE)
+# Stabile Auto-ID aus assign_work_ids.py — beim Rebuild nicht zu MH-TEMP umbiegen
+AUTO_ID_RE = re.compile(
+    r"^MH-(?P<year>\d{4}|XXXX)-(?P<uid>[A-Z0-9]{6,12})$",
+    re.IGNORECASE,
+)
+# Kanonische WV-ID mit Werkgruppe/Slug
+FINAL_WV_RE = re.compile(
+    r"^MH-\d{4}-(ARTC|PRINT|WQT|INNR|LETR|TL|MISC)(-V\d+)?-[a-z0-9-]+$",
+    re.IGNORECASE,
+)
+TEMP_ID_RE = re.compile(r"^MH-TEMP-.+", re.IGNORECASE)
 
 TITLE_NR_RE = re.compile(r"^(?P<title>.+?)(?P<nr>\d{1,3})$")
 
@@ -138,6 +149,61 @@ def parse_legacy_stem(stem: str) -> WorkRef:
             legacy_stem=raw,
             parse_ok=True,
             notes="Kamera-Batch — Jahr/Technik/WV-Rename nachpflegen",
+        )
+
+    # Bereits stabile Katalog-IDs (nach assign_work_ids) unverändert lassen
+    auto = AUTO_ID_RE.match(base)
+    if auto:
+        year_tok = auto.group("year").upper()
+        year = None if year_tok == "XXXX" else int(year_tok)
+        return WorkRef(
+            work_id=f"MH-{year_tok}-{auto.group('uid').upper()}",
+            year=year,
+            work_group="AUTO",
+            volume=None,
+            slug=auto.group("uid").lower(),
+            number=None,
+            title="",
+            year_source="filename" if year is not None else None,
+            framed=framed,
+            variant_index=variant_index,
+            legacy_stem=raw,
+            parse_ok=True,
+            notes="Auto-ID MH-{Jahr}-{UID} — Titel nur in catalog.json",
+        )
+
+    if FINAL_WV_RE.match(base):
+        return WorkRef(
+            work_id=base,
+            year=None,
+            work_group="WV",
+            volume=None,
+            slug=_slugify(base),
+            number=None,
+            title="",
+            year_source=None,
+            framed=framed,
+            variant_index=variant_index,
+            legacy_stem=raw,
+            parse_ok=True,
+            notes="WV-ID aus Dateiname",
+        )
+
+    if TEMP_ID_RE.match(base):
+        return WorkRef(
+            work_id=base,
+            year=None,
+            work_group="MISC",
+            volume=None,
+            slug=_slugify(base),
+            number=None,
+            title=_title_case(_slugify(base)),
+            year_source=None,
+            framed=framed,
+            variant_index=variant_index,
+            legacy_stem=raw,
+            parse_ok=False,
+            notes="Interim MH-TEMP — assign_work_ids.py nachziehen",
         )
 
     m = ARTC_RE.match(base if not framed else raw)
