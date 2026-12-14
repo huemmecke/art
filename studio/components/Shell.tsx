@@ -12,6 +12,7 @@ type Info = {
 
 const NAV = [
   { href: "/katalog", label: "Katalog" },
+  { href: "/gruppieren", label: "Gruppieren" },
   { href: "/projekt", label: "Projekt" },
   { href: "/architektur", label: "Architektur" },
 ];

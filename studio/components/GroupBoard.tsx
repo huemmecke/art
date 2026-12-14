@@ -1,0 +1,396 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { mediaUrl } from "@/lib/media";
+import type { FlatAsset } from "@/lib/types";
+
+type AssetsResponse = {
+  ok?: boolean;
+  assets?: FlatAsset[];
+  error?: string;
+};
+
+function Thumb({ asset }: { asset: FlatAsset }) {
+  const url = mediaUrl(asset.path);
+  if (asset.kind === "video") {
+    return <video muted preload="metadata" playsInline src={`${url}#t=0.1`} />;
+  }
+  return <img loading="lazy" decoding="async" alt="" src={url} />;
+}
+
+type WorkCard = {
+  work_id: string;
+  year: string;
+  title: string;
+  members: FlatAsset[];
+};
+
+function buildWorkCards(assets: FlatAsset[]): WorkCard[] {
+  const map = new Map<string, WorkCard>();
+  for (const a of assets) {
+    let card = map.get(a.work_id);
+    if (!card) {
+      card = { work_id: a.work_id, year: a.year, title: a.title, members: [] };
+      map.set(a.work_id, card);
+    }
+    card.members.push(a);
+  }
+  const cards = [...map.values()];
+  // Systematisch: erst Mehrfach-Gruppen, dann nach ID
+  cards.sort((a, b) => {
+    const d = b.members.length - a.members.length;
+    if (d) return d;
+    return a.work_id.localeCompare(b.work_id, "en");
+  });
+  return cards;
+}
+
+export function GroupBoard() {
+  const [assets, setAssets] = useState<FlatAsset[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [queueFilter, setQueueFilter] = useState<"multi" | "all" | "temp" | "video">("multi");
+  const [index, setIndex] = useState(0);
+  const [draftKeys, setDraftKeys] = useState<string[]>([]);
+  const [primaryKey, setPrimaryKey] = useState<string | null>(null);
+  const [year, setYear] = useState("");
+  const [title, setTitle] = useState("");
+  const [addQuery, setAddQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState<string | null>(null);
+  const [doneIds, setDoneIds] = useState<Set<string>>(() => new Set());
+
+  const reload = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/assets");
+      const data = (await res.json()) as AssetsResponse;
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setAssets(data.assets || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+
+  const cards = useMemo(() => buildWorkCards(assets), [assets]);
+
+  const queue = useMemo(() => {
+    return cards.filter((c) => {
+      if (doneIds.has(c.work_id)) return false;
+      if (queueFilter === "multi") return c.members.length >= 2;
+      if (queueFilter === "temp") return /^MH-TEMP/i.test(c.work_id);
+      if (queueFilter === "video") return c.members.some((m) => m.kind === "video");
+      return true;
+    });
+  }, [cards, queueFilter, doneIds]);
+
+  const safeIndex = queue.length ? Math.min(index, queue.length - 1) : 0;
+  const current = queue[safeIndex] || null;
+
+  // Wenn Werk wechselt: Draft = alle gefundenen Members
+  useEffect(() => {
+    if (!current) {
+      setDraftKeys([]);
+      setPrimaryKey(null);
+      setYear("");
+      setTitle("");
+      return;
+    }
+    const keys = current.members.map((m) => m.key);
+    setDraftKeys(keys);
+    const primary =
+      current.members.find((m) => m.kind === "still")?.key || current.members[0]?.key || null;
+    setPrimaryKey(primary);
+    setYear(current.year || "");
+    setTitle(current.title || "");
+    setStatus(null);
+    setAddQuery("");
+  }, [current?.work_id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const draftSet = useMemo(() => new Set(draftKeys), [draftKeys]);
+  const draftAssets = useMemo(
+    () => assets.filter((a) => draftSet.has(a.key)),
+    [assets, draftSet]
+  );
+  const primaryAsset = draftAssets.find((a) => a.key === primaryKey) || draftAssets[0] || null;
+
+  const addHits = useMemo(() => {
+    const q = addQuery.trim().toLowerCase();
+    if (q.length < 2) return [];
+    return assets
+      .filter((a) => !draftSet.has(a.key))
+      .filter((a) =>
+        [a.work_id, a.asset_id, a.path, a.year, a.title].join(" ").toLowerCase().includes(q)
+      )
+      .slice(0, 40);
+  }, [addQuery, assets, draftSet]);
+
+  function toggleDraft(key: string) {
+    setDraftKeys((prev) => {
+      if (prev.includes(key)) {
+        const next = prev.filter((k) => k !== key);
+        setPrimaryKey((p) => (p === key ? next[0] || null : p));
+        return next;
+      }
+      return [...prev, key];
+    });
+  }
+
+  function go(delta: number) {
+    if (!queue.length) return;
+    setIndex((i) => {
+      const n = i + delta;
+      if (n < 0) return 0;
+      if (n >= queue.length) return queue.length - 1;
+      return n;
+    });
+  }
+
+  function skip() {
+    if (!current) return;
+    setDoneIds((prev) => new Set(prev).add(current.work_id));
+    // index stays — next item slides into place
+  }
+
+  async function confirmGroup() {
+    if (!draftKeys.length || !primaryKey) {
+      setStatus("Mindestens ein Medium + Primary.");
+      return;
+    }
+    if (!year.trim()) {
+      setStatus("Jahr setzen (YYYY oder XXXX).");
+      return;
+    }
+    setBusy(true);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/group", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          keys: draftKeys,
+          primary_key: primaryKey,
+          year: year.trim(),
+          title: title.trim() || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      if (current) {
+        setDoneIds((prev) => new Set(prev).add(current.work_id));
+      }
+      setStatus(`Übernommen → ${data.work_id}`);
+      await reload();
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="group-page">
+      <header className="group-header">
+        <div>
+          <h1 className="group-title">Gruppieren</h1>
+          <p className="group-sub">
+            Systematisch: Vorschläge der Pipeline prüfen · rausnehmen · dazunehmen · Jahr setzen
+          </p>
+        </div>
+        <div className="group-header-actions">
+          <select
+            value={queueFilter}
+            onChange={(e) => {
+              setQueueFilter(e.target.value as typeof queueFilter);
+              setIndex(0);
+            }}
+            aria-label="Warteschlange"
+          >
+            <option value="multi">Mehrfach-Gruppen</option>
+            <option value="video">mit Video</option>
+            <option value="temp">MH-TEMP</option>
+            <option value="all">alle Werke</option>
+          </select>
+          <button type="button" className="ghost" onClick={() => void reload()} disabled={loading}>
+            Neu laden
+          </button>
+        </div>
+      </header>
+
+      {error ? <p className="group-error">{error}</p> : null}
+      {status ? <p className="group-status">{status}</p> : null}
+
+      <div className="group-nav">
+        <button type="button" className="ghost" onClick={() => go(-1)} disabled={!queue.length || safeIndex <= 0}>
+          ← Zurück
+        </button>
+        <span className="count">
+          {queue.length ? `${safeIndex + 1} / ${queue.length}` : loading ? "…" : "0"}
+          {current ? ` · ${current.work_id} · ${current.members.length} gefunden` : ""}
+        </span>
+        <button
+          type="button"
+          className="ghost"
+          onClick={() => go(1)}
+          disabled={!queue.length || safeIndex >= queue.length - 1}
+        >
+          Weiter →
+        </button>
+        <button type="button" className="ghost" onClick={skip} disabled={!current}>
+          Überspringen
+        </button>
+      </div>
+
+      {!current && !loading ? (
+        <p className="empty">Warteschlange leer — Filter wechseln oder fertig.</p>
+      ) : null}
+
+      {current ? (
+        <div className="group-review">
+          <section className="group-hero" aria-label="Primary">
+            {primaryAsset ? (
+              <div className="group-hero-media">
+                <Thumb asset={primaryAsset} />
+              </div>
+            ) : (
+              <div className="group-hero-media placeholder">kein Medium</div>
+            )}
+            <div className="group-form">
+              <label>
+                Jahr
+                <input
+                  value={year}
+                  onChange={(e) => setYear(e.target.value)}
+                  placeholder="2023 oder XXXX"
+                />
+              </label>
+              <label>
+                Titel (optional)
+                <input value={title} onChange={(e) => setTitle(e.target.value)} />
+              </label>
+              <div className="group-form-actions">
+                <button type="button" className="ghost" onClick={skip} disabled={busy}>
+                  Überspringen
+                </button>
+                <button type="button" onClick={() => void confirmGroup()} disabled={busy || !draftKeys.length}>
+                  {busy ? "…" : "Gruppe übernehmen"}
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <section className="group-suggestions" aria-label="Vorschläge">
+            <h2>
+              Vorgeschlagen <span className="count">{draftAssets.length} in Gruppe</span>
+            </h2>
+            <p className="group-drop-hint">
+              Haken = bleibt in der Gruppe. Primary markieren. Entfernte bleiben als eigene Datei/Werk.
+            </p>
+            <div className="group-suggest-grid">
+              {current.members.map((asset) => {
+                const on = draftSet.has(asset.key);
+                const isPri = primaryKey === asset.key;
+                return (
+                  <div
+                    key={asset.key}
+                    className={`group-suggest-card${on ? " on" : " off"}${isPri ? " is-primary" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className="group-suggest-thumb"
+                      onClick={() => setPrimaryKey(asset.key)}
+                      title="Als Primary (Vorschaubild)"
+                    >
+                      <Thumb asset={asset} />
+                      {asset.kind === "video" ? <span className="group-badge">Video</span> : null}
+                    </button>
+                    <div className="group-suggest-meta">
+                      <code>{asset.asset_id}</code>
+                      <span>
+                        {asset.kind} · Jahr {asset.year || "—"}
+                      </span>
+                      <div className="group-bucket-actions">
+                        <label className="group-check">
+                          <input type="checkbox" checked={on} onChange={() => toggleDraft(asset.key)} />
+                          dabei
+                        </label>
+                        <button type="button" className="ghost" onClick={() => setPrimaryKey(asset.key)}>
+                          {isPri ? "Primary ✓" : "Primary"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Zusätzlich aus anderen Werken */}
+            <div className="group-add">
+              <h3>Dazu nehmen</h3>
+              <input
+                type="search"
+                value={addQuery}
+                onChange={(e) => setAddQuery(e.target.value)}
+                placeholder="Suche andere ID / Datei (mind. 2 Zeichen)…"
+                autoComplete="off"
+              />
+              {addHits.length ? (
+                <div className="group-dense-grid group-add-hits">
+                  {addHits.map((asset) => (
+                    <button
+                      key={asset.key}
+                      type="button"
+                      className="group-card"
+                      onClick={() => toggleDraft(asset.key)}
+                      title={`${asset.work_id}\n${asset.path}`}
+                    >
+                      <div className="group-card-thumb">
+                        <Thumb asset={asset} />
+                        {asset.kind === "video" ? <span className="group-badge">Video</span> : null}
+                      </div>
+                      <div className="group-card-meta">
+                        <span className="group-card-id">{asset.work_id}</span>
+                        <span className="group-card-year">{asset.year || "—"}</span>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+
+            {/* Extra draft members not in original suggestions */}
+            {draftAssets.some((a) => !current.members.some((m) => m.key === a.key)) ? (
+              <div className="group-extra">
+                <h3>Zusätzlich in der Gruppe</h3>
+                <div className="group-suggest-grid">
+                  {draftAssets
+                    .filter((a) => !current.members.some((m) => m.key === a.key))
+                    .map((asset) => (
+                      <div key={asset.key} className="group-suggest-card on">
+                        <div className="group-suggest-thumb">
+                          <Thumb asset={asset} />
+                        </div>
+                        <div className="group-suggest-meta">
+                          <code>{asset.work_id}</code>
+                          <button type="button" className="ghost" onClick={() => toggleDraft(asset.key)}>
+                            Entfernen
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            ) : null}
+          </section>
+        </div>
+      ) : null}
+    </div>
+  );
+}

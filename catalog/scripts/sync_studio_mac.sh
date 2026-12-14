@@ -7,7 +7,7 @@
 set -euo pipefail
 
 REPO_URL="${CATALOG_REPO_URL:-https://github.com/huemmecke/art.git}"
-BRANCH="${CATALOG_BRANCH:-cursor/catalog-pipeline-board-de5c}"
+BRANCH="${CATALOG_BRANCH:-cursor/studio-group-ui-de5c}"
 REF="${CATALOG_STUDIO_REF:-$BRANCH}"
 
 if [[ -d "$PWD/catalog" ]]; then
