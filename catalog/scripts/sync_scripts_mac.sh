@@ -4,9 +4,10 @@
 #   bash catalog/scripts/sync_scripts_mac.sh
 set -euo pipefail
 
-BRANCH="${CATALOG_BRANCH:-cursor/video-still-link-de5c}"
+BRANCH="${CATALOG_BRANCH:-cursor/preserve-auto-ids-de5c}"
 # Default: fester Commit — Branch-Namen cachen bei raw.githubusercontent oft alt
-REF="${CATALOG_SCRIPTS_REF:-af074e3e69fd64b3805e4c4a320dc3c50bb6d98e}"
+# Nach Push dieses Branches: CATALOG_SCRIPTS_REF=<sha> setzen oder unten aktualisieren
+REF="${CATALOG_SCRIPTS_REF:-8d349a476c9cfb2ff9451d918d56192cf0b2a0e8}"
 BASE="https://raw.githubusercontent.com/huemmecke/art/${REF}/catalog/scripts"
 CFG_BASE="https://raw.githubusercontent.com/huemmecke/art/${REF}/catalog/config"
 
@@ -26,7 +27,7 @@ ROOT="$(cd "$SCRIPTS/.." && pwd)"
 mkdir -p "$SCRIPTS" "$ROOT/config"
 echo "Ziel: $SCRIPTS"
 echo "Ref:  $REF"
-for f in paths.py wv.py media_meta.py visual_group.py video_link.py ingest.py assign_ids.py build_work_sidecars.py vision_enrich.py assign_work_ids.py apply_vision_ids.py frontal_extract.py review_ui.py qr_scan.py board.py reset_and_rerun.sh sync_scripts_mac.sh; do
+for f in paths.py wv.py media_meta.py visual_group.py video_link.py ingest.py assign_ids.py build_work_sidecars.py vision_enrich.py assign_work_ids.py apply_vision_ids.py recover_temp_auto_ids.py frontal_extract.py review_ui.py qr_scan.py board.py reset_and_rerun.sh sync_scripts_mac.sh; do
   echo "→ $f"
   curl -fsSL -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' \
     "$BASE/$f?$(date +%s)" -o "$SCRIPTS/$f"
@@ -49,9 +50,18 @@ if [[ ! -f "$SCRIPTS/video_link.py" ]]; then
   exit 1
 fi
 
-echo "OK: flat ready/ + video-link geladen"
+if ! grep -q "AUTO_ID_RE" "$SCRIPTS/wv.py"; then
+  echo "FEHLER: wv.py erkennt Auto-IDs nicht (ref=$REF)" >&2
+  exit 1
+fi
+if [[ ! -f "$SCRIPTS/recover_temp_auto_ids.py" ]]; then
+  echo "FEHLER: recover_temp_auto_ids.py fehlt" >&2
+  exit 1
+fi
+
+echo "OK: flat ready/ + video-link + Auto-ID-Preserve + recover geladen"
 echo
-echo "Dann (venv + Sidecar-Rebuild auf bestehendem ready/):"
-echo "  source catalog/config/local-paths.env"
-echo "  source catalog/.venv/bin/activate"
-echo "  python catalog/scripts/build_work_sidecars.py"
+echo "TEMP→Auto-ID Restore (kein Pipeline-Rerun):"
+echo "  source catalog/config/local-paths.env && source catalog/.venv/bin/activate"
+echo "  python catalog/scripts/recover_temp_auto_ids.py --dry-run"
+echo "  python catalog/scripts/recover_temp_auto_ids.py"

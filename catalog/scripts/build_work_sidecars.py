@@ -101,8 +101,56 @@ def load_catalog(path: Path) -> dict:
         return {}
 
 
-def preserve_enrichment(old_works: dict[str, dict], work: dict) -> dict:
+def _member_basenames(work: dict) -> set[str]:
+    names: set[str] = set()
+    members = work.get("members") or {}
+    for role in ("stills", "framed", "videos"):
+        for m in members.get(role) or []:
+            for key in ("path", "legacy_name", "asset_id"):
+                val = m.get(key) if isinstance(m, dict) else None
+                if not val:
+                    continue
+                names.add(Path(str(val)).name.lower())
+                names.add(Path(str(val)).stem.lower())
+    wid = work.get("work_id")
+    if wid:
+        names.add(str(wid).lower())
+    return names
+
+
+def build_enrichment_index(old_works: dict[str, dict]) -> dict[str, dict]:
+    """Lookup previous works by work_id and member basenames (survives MH-TEMP rename)."""
+    index: dict[str, dict] = {}
+    for wid, prev in old_works.items():
+        index[str(wid).lower()] = prev
+        for name in _member_basenames(prev):
+            index.setdefault(name, prev)
+    return index
+
+
+def preserve_enrichment(
+    old_works: dict[str, dict],
+    work: dict,
+    *,
+    by_name: dict[str, dict] | None = None,
+) -> dict:
     prev = old_works.get(work["work_id"])
+    if not prev and by_name:
+        for name in _member_basenames(work):
+            prev = by_name.get(name)
+            if prev:
+                break
+        if not prev:
+            # MH-TEMP-mh-2023-uid → MH-2023-UID
+            wid = str(work.get("work_id") or "")
+            m = re.match(
+                r"^MH-TEMP-mh-(?P<year>\d{4}|xxxx)-(?P<uid>[a-z0-9]{6,12})$",
+                wid,
+                re.I,
+            )
+            if m:
+                cand = f"MH-{m.group('year').upper()}-{m.group('uid').upper()}"
+                prev = old_works.get(cand) or by_name.get(cand.lower())
     if not prev:
         return work
     for key in ("creation_year", "technique"):
@@ -496,6 +544,7 @@ def main() -> None:
         for w in (old.get("works") or [])
         if isinstance(w, dict) and w.get("work_id")
     }
+    enrichment_by_name = build_enrichment_index(old_works)
 
     works_out: list[dict] = []
     renamed_n = 0
@@ -634,7 +683,7 @@ def main() -> None:
                 "group_method": group_method,
             },
         }
-        work = preserve_enrichment(old_works, work)
+        work = preserve_enrichment(old_works, work, by_name=enrichment_by_name)
         works_out.append(work)
         print(
             f"  · {work_id}  stills={len(still_members)} "
