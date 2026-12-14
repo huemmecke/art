@@ -10,18 +10,19 @@ Vor diesem Report gab es **keine** automatische Gesamtlaufzeit — nur `reports/
 | Start | Sa 12. Dez 2026 ~11:48 |
 | Ende | So 13. Dez 2026 ~04:10 (`catalog.json` mtime) |
 | Dauer | **~16 h 22 min** |
-| Inbox | 2829 Medien |
+| Inbox | 2829 Medien (1628 Stills, 1201 Videos) |
 | Ergebnis | 1715 Werke, 2829 Assets, 514 mit Beschreibung |
 | Ready | 2898 Dateien |
 
-Grobe Phasen (aus Log-Markern):
+Phasen (Log-Marker):
 
-| Phase | Dauer (ca.) |
-|---|---|
-| Ingest | ~30 min (Manifest `ingest_20261212_121909_…`) |
-| Sidecars / Clustering | kurz im Vergleich |
-| Vision (Qwen2.5-VL-3B) | ~15 h (514 Stills) |
-| Assign IDs + Frontal | ~30–45 min |
+| Phase | Ergebnis / Marker | Dauer (ca.) |
+|---|---|---|
+| Ingest | Manifest `ingest_20261212_121909_c889f534` · 2829 ok | ~30 min (→ 12:19) |
+| Sidecars | 480 visuelle Links → 1715 Werke | kurz ggü. Vision |
+| Vision 3B | 514 ok, 1201 skip (Videos), 0 error | ~15 h |
+| Assign IDs | 1324 aktualisiert, 391 übersprungen | ↘ Endeblock |
+| Frontal | ok 60 · needs_review 9 · unavailable 445 · no-still 1201 | ~30–45 min gesamt mit Assign |
 
 ## Lauf B — Video-Link-Rebuild (`build_work_sidecars.py`)
 
@@ -29,11 +30,13 @@ Nach Sync der Video-Link-Scripts (Stem + Keyframes/ORB), **ohne** Reset/Vision:
 
 | | |
 |---|---|
-| Start | So 13. Dez 2026 ~10:46 |
-| Ende | Mo 14. Dez 2026 ~18:21 |
+| Start | So 13. Dez 2026 ~10:46 (Run `55a2f14d`, aus Chat-Kontext) |
+| Ende | Mo 14. Dez 2026 ~18:21 (Abschluss-Paste, kein `catalog.json`-mtime) |
 | Dauer | **~31 h 35 min** |
-| Input | 2898 Medien (1697 Stills, 1201 Videos) |
-| Ergebnis | 1519 Werke, 2898 Assets (Videos in Still-Cluster gemerged) |
+| Input | 2898 Medien (1697 Stills, 1201 Videos), `link-videos=on` |
+| Visual | 68 neue Still-Links |
+| Video-Link | 197/1201 Videos an Still-Cluster (Keyframe/ORB) |
+| Ergebnis | 1519 Werke, 2898 Assets, 2898 umbenannt (~196 Videos in Still-Cluster) |
 
 ## Lauf C — Studio Next.js Cold-Start (echter Katalog)
 
