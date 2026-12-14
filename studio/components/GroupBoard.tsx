@@ -10,9 +10,24 @@ type AssetsResponse = {
   error?: string;
 };
 
-function Thumb({ asset }: { asset: FlatAsset }) {
+function Thumb({
+  asset,
+  eagerVideo = false,
+}: {
+  asset: FlatAsset;
+  /** Volle Video-Preview nur sparsam (Primary) — sonst hängt /api/media. */
+  eagerVideo?: boolean;
+}) {
   const url = mediaUrl(asset.path);
   if (asset.kind === "video") {
+    if (!eagerVideo) {
+      return (
+        <div className="group-video-placeholder" aria-label="Video">
+          <span>▶ Video</span>
+          <small>{asset.asset_id}</small>
+        </div>
+      );
+    }
     return <video muted preload="metadata" playsInline src={`${url}#t=0.1`} />;
   }
   return <img loading="lazy" decoding="async" alt="" src={url} />;
@@ -90,6 +105,15 @@ export function GroupBoard() {
       return true;
     });
   }, [cards, queueFilter, doneIds]);
+
+  // Wenn „Mehrfach“ leer ist, Hinweis statt toter UI
+  const emptyHint = useMemo(() => {
+    if (loading || queue.length) return null;
+    if (queueFilter === "multi") {
+      return "Keine Mehrfach-Gruppen — Filter auf „mit Video“ oder „alle Werke“ stellen.";
+    }
+    return "Warteschlange leer.";
+  }, [loading, queue.length, queueFilter]);
 
   const safeIndex = queue.length ? Math.min(index, queue.length - 1) : 0;
   const current = queue[safeIndex] || null;
@@ -248,16 +272,15 @@ export function GroupBoard() {
         </button>
       </div>
 
-      {!current && !loading ? (
-        <p className="empty">Warteschlange leer — Filter wechseln oder fertig.</p>
-      ) : null}
+      {!current && !loading ? <p className="empty">{emptyHint}</p> : null}
+      {loading ? <p className="empty">Lade Katalog…</p> : null}
 
       {current ? (
         <div className="group-review">
           <section className="group-hero" aria-label="Primary">
             {primaryAsset ? (
               <div className="group-hero-media">
-                <Thumb asset={primaryAsset} />
+                <Thumb asset={primaryAsset} eagerVideo />
               </div>
             ) : (
               <div className="group-hero-media placeholder">kein Medium</div>

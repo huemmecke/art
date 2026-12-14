@@ -780,6 +780,27 @@ a.motif {
   border-radius: 2px;
 }
 
+.group-video-placeholder {
+  width: 100%;
+  height: 100%;
+  min-height: 80px;
+  display: grid;
+  place-content: center;
+  gap: 0.25rem;
+  background: #1a1a1a;
+  color: #eee;
+  font-size: 0.8rem;
+  text-align: center;
+  padding: 0.5rem;
+}
+
+.group-video-placeholder small {
+  font-family: var(--studio-font-mono);
+  font-size: 0.6rem;
+  opacity: 0.7;
+  word-break: break-all;
+}
+
 .group-bucket-actions {
   display: flex;
   flex-wrap: wrap;
