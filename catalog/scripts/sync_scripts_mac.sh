@@ -7,7 +7,7 @@ set -euo pipefail
 BRANCH="${CATALOG_BRANCH:-cursor/preserve-auto-ids-de5c}"
 # Default: fester Commit — Branch-Namen cachen bei raw.githubusercontent oft alt
 # Nach Push dieses Branches: CATALOG_SCRIPTS_REF=<sha> setzen oder unten aktualisieren
-REF="${CATALOG_SCRIPTS_REF:-cursor/preserve-auto-ids-de5c}"
+REF="${CATALOG_SCRIPTS_REF:-8d349a476c9cfb2ff9451d918d56192cf0b2a0e8}"
 BASE="https://raw.githubusercontent.com/huemmecke/art/${REF}/catalog/scripts"
 CFG_BASE="https://raw.githubusercontent.com/huemmecke/art/${REF}/catalog/config"
 
