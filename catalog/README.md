@@ -19,6 +19,7 @@ Persönliche Pipeline für Fotos und Timelapses auf dem Mac Mini.
 - **Mac Neustart / Cheat-Sheet:** [docs/mac-quickstart.md](docs/mac-quickstart.md) · [../README.md](../README.md)
 - **Apple Fotos / Album-Export (osxphotos):** [docs/apple-photos-export.md](docs/apple-photos-export.md) · `scripts/export_art_studio_photos.sh`
 - **Stand 2026-12-09 (Studio localhost):** [docs/reports/2026-12-09-studio-localhost.md](docs/reports/2026-12-09-studio-localhost.md)
+- **Laufzeiten Pipeline + Studio (2026-12-14):** [docs/reports/2026-12-14-pipeline-run-timings.md](docs/reports/2026-12-14-pipeline-run-timings.md)
 
 ## Mac Mini (empfohlen)
 ```bash
