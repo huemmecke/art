@@ -19,6 +19,7 @@ function Thumb({
   eagerVideo?: boolean;
 }) {
   const url = mediaUrl(asset.path);
+  const [broken, setBroken] = useState(false);
   if (asset.kind === "video") {
     if (!eagerVideo) {
       return (
@@ -28,9 +29,41 @@ function Thumb({
         </div>
       );
     }
-    return <video muted preload="metadata" playsInline src={`${url}#t=0.1`} />;
+    if (broken) {
+      return (
+        <div className="group-video-placeholder" aria-label="Video fehlt">
+          <span>Video fehlt</span>
+          <small>{asset.path}</small>
+        </div>
+      );
+    }
+    return (
+      <video
+        muted
+        preload="metadata"
+        playsInline
+        src={`${url}#t=0.1`}
+        onError={() => setBroken(true)}
+      />
+    );
   }
-  return <img loading="lazy" decoding="async" alt="" src={url} />;
+  if (broken) {
+    return (
+      <div className="group-video-placeholder" aria-label="Bild fehlt">
+        <span>Bild fehlt</span>
+        <small>{asset.path}</small>
+      </div>
+    );
+  }
+  return (
+    <img
+      loading="lazy"
+      decoding="async"
+      alt=""
+      src={url}
+      onError={() => setBroken(true)}
+    />
+  );
 }
 
 type WorkCard = {

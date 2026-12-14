@@ -48,17 +48,23 @@ export function resolveDataRoot(): string {
     /* optional */
   }
   let root = path.resolve(expandUser(configured));
-  // Prefer werkarchiv subfolder when present (common Mac layout).
-  if (
-    fs.existsSync(path.join(root, "werkarchiv", "catalog.json")) &&
-    !fs.existsSync(path.join(root, "catalog.json"))
-  ) {
-    root = path.join(root, "werkarchiv");
+  // Prefer werkarchiv when it has the real catalog + ready media
+  // (auch wenn unter ~/CatalogData/catalog.json ein Altfile liegt).
+  const werk = path.join(root, "werkarchiv");
+  const werkCatalog = path.join(werk, "catalog.json");
+  const werkReady = path.join(werk, "work", "ready");
+  if (fs.existsSync(werkCatalog) && fs.existsSync(werkReady)) {
+    root = werk;
   } else if (
-    fs.existsSync(path.join(root, "werkarchiv")) &&
+    fs.existsSync(werkCatalog) &&
     !fs.existsSync(path.join(root, "catalog.json"))
   ) {
-    root = path.join(root, "werkarchiv");
+    root = werk;
+  } else if (
+    fs.existsSync(werk) &&
+    !fs.existsSync(path.join(root, "catalog.json"))
+  ) {
+    root = werk;
   }
 
   // Cloud / Claude web app / frische Mac-Box: Demo-Fixtures statt leerer UI
