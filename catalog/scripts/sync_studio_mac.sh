@@ -45,14 +45,19 @@ tmp="$(mktemp -d)"
 cleanup() { rm -rf "$tmp"; }
 trap cleanup EXIT
 
-# Shallow clone — nur Branch-Tip bzw. REF
-if git ls-remote --heads "$REPO_URL" "$REF" >/dev/null 2>&1; then
-  git clone --branch "$REF" --single-branch --depth 1 "$REPO_URL" "$tmp/art"
-else
-  # REF ist vermutlich ein Commit-SHA
+# Shallow clone — Branch-Name ODER Commit-SHA
+# Wichtig: `git ls-remote --heads … $REF` liefert Exit 0 auch ohne Treffer → nicht so prüfen.
+if [[ "$REF" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+  # Commit-SHA (GitHub erlaubt fetch by SHA)
   git clone --filter=blob:none --no-checkout "$REPO_URL" "$tmp/art"
   git -C "$tmp/art" fetch --depth 1 origin "$REF"
-  git -C "$tmp/art" checkout "$REF"
+  git -C "$tmp/art" checkout --detach "$REF"
+elif git ls-remote --exit-code --heads "$REPO_URL" "refs/heads/$REF" >/dev/null 2>&1; then
+  git clone --branch "$REF" --single-branch --depth 1 "$REPO_URL" "$tmp/art"
+else
+  echo "FEHLER: REF weder Commit-SHA noch Branch: $REF" >&2
+  echo "  Beispiel Branch: export CATALOG_STUDIO_REF=cursor/studio-group-ui-de5c" >&2
+  exit 1
 fi
 
 if [[ ! -f "$tmp/art/studio/package.json" ]]; then
