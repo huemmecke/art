@@ -19,6 +19,8 @@ Ohne CatalogData → Demo-Fixture.
 
 Starter beendet Altprozesse auf `:8787` selbst; `outputFileTracingRoot` = `studio/`.
 
+**Gruppieren:** http://127.0.0.1:8787/gruppieren — Pipeline-Vorschläge prüfen, Member raus/dazu, Jahr setzen, Gruppe übernehmen.
+
 ## Projektroot-Launcher
 
 Wenn Root-`package.json` vorhanden: `npm run studio` oder Doppelklick `Katalog-studio.command`.  
