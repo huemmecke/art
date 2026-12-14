@@ -19,6 +19,8 @@ Ohne CatalogData → Demo-Fixture.
 
 Starter beendet Altprozesse auf `:8787` selbst; `outputFileTracingRoot` = `studio/`.
 
+**Cold-Start unter iCloud:** `Ready` kann ~15–25 min dauern; erste `/katalog`-Compile ~5 min, danach ~2 s. Nicht killen — warten. Messung: [catalog/docs/reports/2026-12-14-pipeline-run-timings.md](../catalog/docs/reports/2026-12-14-pipeline-run-timings.md).
+
 ## Projektroot-Launcher
 
 Wenn Root-`package.json` vorhanden: `npm run studio` oder Doppelklick `Katalog-studio.command`.  
