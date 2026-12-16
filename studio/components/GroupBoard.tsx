@@ -176,9 +176,6 @@ export function GroupBoard() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [doneIds, setDoneIds] = useState<Set<string>>(() => new Set());
-  /** Session: rausgenommene Pfade/IDs bleiben in anderen Queue-Werken unchecked. */
-  const [blockedPaths, setBlockedPaths] = useState<Set<string>>(() => new Set());
-  const [blockedAssetIds, setBlockedAssetIds] = useState<Set<string>>(() => new Set());
 
   const reload = useCallback(async () => {
     setLoading(true);
