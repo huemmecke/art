@@ -1,7 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { assertInside, resolveDataRoot } from "@/lib/paths";
+import { resolveDataRoot } from "@/lib/paths";
+import { resolveMediaFile } from "@/lib/resolve-media";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -39,56 +40,6 @@ function parseRange(rangeHeader: string | null, size: number): { start: number; 
   return { start, end };
 }
 
-/** Katalog-Pfade nach Recover/Rename oft schief — mehrere Kandidaten versuchen. */
-function resolveMediaFile(root: string, rel: string): string | null {
-  const cleaned = rel.replace(/^\/+/, "");
-  const candidates: string[] = [];
-
-  if (path.isAbsolute(rel)) {
-    candidates.push(rel);
-  }
-  candidates.push(path.join(root, cleaned));
-  candidates.push(path.join(root, rel));
-
-  // nested ready/{id}/{id}.ext → flat ready/{id}.ext
-  const base = path.basename(cleaned);
-  if (base && base !== cleaned) {
-    candidates.push(path.join(root, "work", "ready", base));
-  }
-  // nur Dateiname
-  if (base) {
-    candidates.push(path.join(root, "work", "ready", base));
-  }
-  // work/ready schon im Pfad, aber Root war falsch (…/werkarchiv fehlt)
-  if (cleaned.startsWith("work/ready/")) {
-    candidates.push(path.join(root, "werkarchiv", cleaned));
-  }
-
-  const seen = new Set<string>();
-  for (const c of candidates) {
-    const abs = path.resolve(c);
-    if (seen.has(abs)) continue;
-    seen.add(abs);
-    const safe = assertInside(root, abs) || assertInside(path.join(root, "werkarchiv"), abs);
-    // auch erlauben wenn Datei unter root/werkarchiv liegt und root = CatalogData
-    const tryPaths = [safe, abs].filter(Boolean) as string[];
-    for (const p of tryPaths) {
-      if (!p) continue;
-      // Sicherheit: muss unter data root ODER …/werkarchiv darunter liegen
-      const rootResolved = path.resolve(root);
-      const werk = path.resolve(root, "werkarchiv");
-      const ok =
-        p === rootResolved ||
-        p.startsWith(rootResolved + path.sep) ||
-        p === werk ||
-        p.startsWith(werk + path.sep);
-      if (!ok) continue;
-      if (fs.existsSync(p) && fs.statSync(p).isFile()) return p;
-    }
-  }
-  return null;
-}
-
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const rel = url.searchParams.get("path") || "";
@@ -103,7 +54,7 @@ export async function GET(req: Request) {
         error: "not found",
         data_root: root,
         path: rel,
-        hint: "Pfad in catalog.json prüfen vs. work/ready/",
+        hint: "catalog-Pfad vs work/ready — python catalog/scripts/repair_catalog_media_paths.py",
       },
       { status: 404 }
     );
