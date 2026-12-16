@@ -94,6 +94,27 @@ export function pathsSharedAcrossWorks(assets: FlatAsset[]): Map<string, string[
   return dups;
 }
 
+/** Session-Sperre: rausgenommene Pfade/IDs bleiben in der nächsten Queue-Gruppe unchecked. */
+export function isAssetSessionBlocked(
+  asset: Pick<FlatAsset, "path" | "asset_id">,
+  blockedPaths: Set<string>,
+  blockedAssetIds: Set<string>
+): boolean {
+  if (asset.path && blockedPaths.has(asset.path)) return true;
+  if (asset.asset_id && blockedAssetIds.has(asset.asset_id)) return true;
+  return false;
+}
+
+export function draftKeysForMembers(
+  members: FlatAsset[],
+  blockedPaths: Set<string> = new Set(),
+  blockedAssetIds: Set<string> = new Set()
+): string[] {
+  return members
+    .filter((m) => !isAssetSessionBlocked(m, blockedPaths, blockedAssetIds))
+    .map((m) => m.key);
+}
+
 function fileUid(absPath: string, length = 8): string {
   const h = crypto.createHash("sha256");
   const fd = fs.openSync(absPath, "r");

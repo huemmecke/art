@@ -1,7 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { pathsSharedAcrossWorks } from "@/lib/group-works";
+import {
+  draftKeysForMembers,
+  pathsSharedAcrossWorks,
+} from "@/lib/group-works";
 import { mediaUrl } from "@/lib/media";
 import type { FlatAsset } from "@/lib/types";
 
@@ -176,6 +179,9 @@ export function GroupBoard() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [doneIds, setDoneIds] = useState<Set<string>>(() => new Set());
+  /** Session: Rausnehmen gilt auch in der nächsten Queue-Gruppe (gleiche Datei/ID). */
+  const [blockedPaths, setBlockedPaths] = useState<Set<string>>(() => new Set());
+  const [blockedAssetIds, setBlockedAssetIds] = useState<Set<string>>(() => new Set());
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -220,7 +226,7 @@ export function GroupBoard() {
   const safeIndex = queue.length ? Math.min(index, queue.length - 1) : 0;
   const current = queue[safeIndex] || null;
 
-  // Werkwechsel: Draft = Members minus session-gesperrte Duplikate (path / asset_id)
+  // Werkwechsel: bestehende Members, ohne session-rausgenommene Pfade/IDs
   useEffect(() => {
     if (!current) {
       setDraftKeys([]);
@@ -229,16 +235,19 @@ export function GroupBoard() {
       setTitle("");
       return;
     }
-    const keys = current.members.map((m) => m.key);
+    const keys = draftKeysForMembers(current.members, blockedPaths, blockedAssetIds);
     setDraftKeys(keys);
-    setPrimaryKey(
-      current.members.find((m) => m.kind === "still")?.key || current.members[0]?.key || null
+    const primaryStill = current.members.find(
+      (m) => m.kind === "still" && keys.includes(m.key)
     );
+    setPrimaryKey(primaryStill?.key || keys[0] || null);
     setYear(current.year || "");
     setTitle(current.title || "");
     setStatus(null);
     setAddQuery("");
-  }, [current?.work_id]); // eslint-disable-line react-hooks/exhaustive-deps
+    // blocked* nur beim Werkwechsel lesen — nicht bei jedem Rausnehmen Jahr/Titel resetten
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.work_id]);
 
   const draftSet = useMemo(() => new Set(draftKeys), [draftKeys]);
   const draftAssets = useMemo(
@@ -276,13 +285,27 @@ export function GroupBoard() {
 
   function toggleDraft(asset: FlatAsset) {
     const key = asset.key;
-    if (!key) return;
+    if (!key || !asset.path) return;
     setDraftKeys((prev) => {
       if (prev.includes(key)) {
+        setBlockedPaths((bp) => new Set(bp).add(asset.path));
+        setBlockedAssetIds((ba) => new Set(ba).add(asset.asset_id));
         const next = prev.filter((k) => k !== key);
         setPrimaryKey((p) => (p === key ? next[0] || null : p));
         return next;
       }
+      setBlockedPaths((bp) => {
+        if (!bp.has(asset.path)) return bp;
+        const next = new Set(bp);
+        next.delete(asset.path);
+        return next;
+      });
+      setBlockedAssetIds((ba) => {
+        if (!ba.has(asset.asset_id)) return ba;
+        const next = new Set(ba);
+        next.delete(asset.asset_id);
+        return next;
+      });
       return [...prev, key];
     });
   }
@@ -412,7 +435,7 @@ export function GroupBoard() {
               {dupeCount > 0 ? (
                 <p className="group-error">
                   {dupeCount} Medien teilen Dateipfade mit anderen Werken — oft Ursache für
-                  „identische“ Vorschaubilder. Falsch Zugeordnete rausnehmen.
+                  „identische“ Vorschaubilder. Rausnehmen gilt auch in der nächsten Gruppe.
                 </p>
               ) : null}
               <label>

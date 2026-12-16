@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
-import { flattenAssets, pathsSharedAcrossWorks } from "./group-works";
-import type { CatalogFile } from "./types";
+import {
+  draftKeysForMembers,
+  flattenAssets,
+  isAssetSessionBlocked,
+  pathsSharedAcrossWorks,
+} from "./group-works";
+import type { CatalogFile, FlatAsset } from "./types";
 
 const catalog: CatalogFile = {
   works: [
@@ -48,5 +53,14 @@ assert.deepEqual(dupes.get("work/ready/MH-2023-AAAA1111.jpg"), [
   "MH-2021-XNWJ51K7",
   "MH-2023-AAAA1111",
 ]);
+
+const sticky = assets.find((a) => a.asset_id === "MH-2021-XNWJ51K7") as FlatAsset;
+const blockedPaths = new Set([sticky.path]);
+const blockedIds = new Set([sticky.asset_id]);
+assert.equal(isAssetSessionBlocked(sticky, blockedPaths, blockedIds), true);
+const xMembers = assets.filter((a) => a.work_id === "MH-2021-XNWJ51K7");
+const keys = draftKeysForMembers(xMembers, blockedPaths, blockedIds);
+assert.equal(keys.includes(sticky.key), false);
+assert.equal(keys.length, 1);
 
 console.log("group-works.test.ts ok");
