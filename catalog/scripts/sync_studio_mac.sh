@@ -97,6 +97,8 @@ cp -f "$tmp/art/catalog/scripts/export_album_photos.sh" "$ROOT/catalog/scripts/"
 cp -f "$tmp/art/catalog/scripts/export_art_studio_photos.sh" "$ROOT/catalog/scripts/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/scripts/export_art_hooks_photos.sh" "$ROOT/catalog/scripts/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/scripts/sync_studio_mac.sh" "$ROOT/catalog/scripts/" 2>/dev/null || true
+cp -f "$tmp/art/catalog/scripts/studio_doctor_mac.sh" "$ROOT/catalog/scripts/" 2>/dev/null || true
+cp -f "$tmp/art/catalog/scripts/repair_catalog_media_paths.py" "$ROOT/catalog/scripts/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/Katalog-fotos-export.command" "$ROOT/catalog/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/Katalog-fotos-export-hooks.command" "$ROOT/catalog/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/docs/apple-photos-export.md" "$ROOT/catalog/docs/" 2>/dev/null || true
@@ -106,13 +108,21 @@ chmod +x "$ROOT/scripts/start-studio.mjs" "$ROOT/Katalog-studio.command" \
   "$ROOT/catalog/scripts/export_album_photos.sh" \
   "$ROOT/catalog/scripts/export_art_studio_photos.sh" \
   "$ROOT/catalog/scripts/export_art_hooks_photos.sh" \
+  "$ROOT/catalog/scripts/studio_doctor_mac.sh" \
   "$ROOT/catalog/Katalog-fotos-export.command" \
   "$ROOT/catalog/Katalog-fotos-export-hooks.command" 2>/dev/null || true
 
 echo
 echo "OK: studio/, fonts/, catalog/config/ und Root-Launcher aktualisiert"
-echo "Start (sofort):"
+echo
+echo "1) Prüfen (soll works ≫ 1, kein fixtures):"
+echo "  bash \"$ROOT/catalog/scripts/studio_doctor_mac.sh\""
+echo "2) Start mit echten Daten:"
 echo "  cd \"$ROOT\""
+echo "  export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv"
+echo "  lsof -nP -iTCP:8787 -sTCP:LISTEN -t | xargs kill -9 2>/dev/null || true"
 echo "  npm run studio"
-echo "oder Doppelklick: Katalog-studio.command"
-echo "→ http://127.0.0.1:8787/katalog"
+echo "3) Browser NUR: http://127.0.0.1:8787/katalog"
+echo "   (nicht Cursor-Cloud-Preview — das ist Demo-Fixtures)"
+echo "4) Check:"
+echo "  curl -s http://127.0.0.1:8787/api/info | python3 -m json.tool"

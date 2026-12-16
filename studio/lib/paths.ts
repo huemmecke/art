@@ -30,13 +30,20 @@ function ensureFixtureCatalog(): string {
   return fixtures;
 }
 
-export function resolveDataRoot(): string {
-  const env = process.env.CATALOG_DATA_ROOT;
-  if (env) return path.resolve(expandUser(env));
+/** True when the resolved root is the bundled demo fixtures. */
+export function isDemoDataRoot(dataRoot: string): boolean {
+  const fixtures = path.join(STUDIO_ROOT, "fixtures");
+  return path.resolve(dataRoot) === path.resolve(fixtures);
+}
 
+export function resolveDataRoot(): string {
+  // Explicit demo only — never silently swap real CatalogData for fixtures.
   if (process.env.STUDIO_DEMO === "1" || process.env.STUDIO_DEMO === "true") {
     return ensureFixtureCatalog();
   }
+
+  const env = process.env.CATALOG_DATA_ROOT;
+  if (env) return path.resolve(expandUser(env));
 
   // Match pipeline.yaml default when env unset.
   let configured = "~/CatalogData";
@@ -67,11 +74,8 @@ export function resolveDataRoot(): string {
     root = werk;
   }
 
-  // Cloud / Claude web app / frische Mac-Box: Demo-Fixtures statt leerer UI
-  if (!fs.existsSync(path.join(root, "catalog.json"))) {
-    const fixtures = ensureFixtureCatalog();
-    if (fs.existsSync(path.join(fixtures, "catalog.json"))) return fixtures;
-  }
+  // No silent fixtures fallback. Empty/missing catalog → empty UI with warning,
+  // not a fake "Demo Motiv" that looks like a broken sync.
   return root;
 }
 

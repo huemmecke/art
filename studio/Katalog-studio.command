@@ -18,10 +18,18 @@ if [[ ! -d node_modules/next ]]; then
   npm install
 fi
 
-# Browser öffnen, sobald der Port antwortet
+if [[ ! -f "$CATALOG_DATA_ROOT/catalog.json" ]]; then
+  echo "WARN: catalog.json fehlt unter $CATALOG_DATA_ROOT"
+fi
+
+# Browser öffnen, sobald der Port antwortet — Demo-Fixtures nicht als Erfolg öffnen
 (
   for _ in $(seq 1 60); do
-    if curl -fsS "$URL/api/info" >/dev/null 2>&1; then
+    if body="$(curl -fsS "$URL/api/info" 2>/dev/null)"; then
+      if echo "$body" | grep -E -q '"demo"[[:space:]]*:[[:space:]]*true|fixtures'; then
+        sleep 0.5
+        continue
+      fi
       open "$URL/katalog" 2>/dev/null || true
       exit 0
     fi

@@ -21,7 +21,22 @@ npm run studio
 Browser: http://127.0.0.1:8787/katalog  
 Daten: `catalog.json` + Medien unter `~/CatalogData/werkarchiv/work/ready/`
 
-Wenn nur Demo-Motiv erscheint: `CATALOG_DATA_ROOT` fehlt oder Cloud-Web-App (kein Mac-Filesystem).
+Wenn nur Demo-Motiv erscheint: `CATALOG_DATA_ROOT` fehlt, alter Server auf :8787, oder Cursor-Cloud-Preview (kein Mac-Filesystem).
+
+```bash
+# Diagnose
+bash catalog/scripts/studio_doctor_mac.sh
+
+# Hart neu starten mit echten Daten
+export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv
+lsof -nP -iTCP:8787 -sTCP:LISTEN -t | xargs kill -9 2>/dev/null || true
+npm run studio
+# Browser: http://127.0.0.1:8787/katalog
+curl -s http://127.0.0.1:8787/api/info | python3 -m json.tool
+# erwartet: "demo": false, "work_count" ≫ 1, data_root …/CatalogData/werkarchiv
+```
+
+Demo absichtlich: `STUDIO_DEMO=1 npm run studio`.
 
 ## Studio-Code aktualisieren
 

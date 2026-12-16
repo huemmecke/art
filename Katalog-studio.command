@@ -14,10 +14,20 @@ if ! command -v node >/dev/null 2>&1; then
   exit 1
 fi
 
-# Browser öffnen, sobald die App antwortet
+if [[ ! -f "$CATALOG_DATA_ROOT/catalog.json" ]]; then
+  echo "WARN: catalog.json fehlt unter $CATALOG_DATA_ROOT"
+  echo "      Doctor: bash catalog/scripts/studio_doctor_mac.sh"
+fi
+
+# Browser öffnen, sobald die App antwortet — und Demo-Fixtures ablehnen
 (
   for _ in $(seq 1 90); do
-    if curl -fsS "$URL/api/info" >/dev/null 2>&1; then
+    if body="$(curl -fsS "$URL/api/info" 2>/dev/null)"; then
+      if echo "$body" | grep -E -q '"demo"[[:space:]]*:[[:space:]]*true|fixtures'; then
+        echo "WARN: Server noch auf DEMO/Fixtures — warte auf echten Data-Root…" >&2
+        sleep 0.5
+        continue
+      fi
       open "$URL/katalog" 2>/dev/null || true
       exit 0
     fi
@@ -27,4 +37,5 @@ fi
 
 echo "Werkarchiv Studio → $URL/katalog"
 echo "  Projekt: $ROOT"
+echo "  CATALOG_DATA_ROOT=$CATALOG_DATA_ROOT"
 npm run studio

@@ -8,6 +8,9 @@ type Info = {
   data_root: string;
   catalog_path: string;
   catalog_exists: boolean;
+  work_count?: number;
+  asset_count?: number;
+  demo?: boolean;
 };
 
 const NAV = [
@@ -34,6 +37,9 @@ export function Shell({
       .catch(() => setInfo(null));
   }, []);
 
+  const demo = Boolean(info?.demo);
+  const motiveCount = workCount ?? info?.work_count;
+
   return (
     <div className="shell">
       <aside className="rail">
@@ -41,6 +47,31 @@ export function Shell({
           Werkarchiv <span>Studio</span>
         </p>
         <p className="tagline">Katalog · Meta · Projektboard</p>
+        {demo ? (
+          <div
+            role="alert"
+            style={{
+              margin: "0.75rem 0 1rem",
+              padding: "0.65rem 0.75rem",
+              border: "1px solid #b33",
+              background: "#fff5f5",
+              color: "#7a1f1f",
+              fontSize: "0.82rem",
+              lineHeight: 1.35,
+            }}
+          >
+            <strong>DEMO-Fixtures</strong>
+            <br />
+            Keine echten Motive. Auf dem Mac:
+            <br />
+            <code style={{ fontSize: "0.75rem" }}>
+              export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv
+            </code>
+            <br />
+            dann Studio neu starten. Browser:{" "}
+            <code style={{ fontSize: "0.75rem" }}>http://127.0.0.1:8787</code>
+          </div>
+        ) : null}
         <nav className="nav" aria-label="Studio">
           {NAV.map((item) => {
             const active =
@@ -58,14 +89,19 @@ export function Shell({
         </nav>
         <div className="meta-box">
           <div style={{ marginBottom: "0.65rem" }}>
-            {info?.catalog_exists ? (
+            {demo ? (
+              <span className="status-pill status-warn">DEMO · fixtures</span>
+            ) : info?.catalog_exists ? (
               <span className="status-pill status-ok">live · localhost</span>
             ) : (
               <span className="status-pill status-warn">warte auf catalog.json</span>
             )}
           </div>
           <div>
-            Motive: <strong>{workCount ?? "—"}</strong>
+            Motive: <strong>{motiveCount ?? "—"}</strong>
+            {typeof info?.asset_count === "number" ? (
+              <> · Assets: <strong>{info.asset_count}</strong></>
+            ) : null}
           </div>
           <div style={{ marginTop: "0.5rem" }}>Data root</div>
           <code>{info?.data_root || "—"}</code>
