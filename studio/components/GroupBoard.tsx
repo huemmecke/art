@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { draftKeysForMembers, pathsSharedAcrossWorks } from "@/lib/group-draft";
+import { pathsSharedAcrossWorks } from "@/lib/group-works";
 import { mediaUrl } from "@/lib/media";
 import type { FlatAsset } from "@/lib/types";
 
@@ -232,14 +232,11 @@ export function GroupBoard() {
       setTitle("");
       return;
     }
-    const keys = draftKeysForMembers(current.members, blockedPaths, blockedAssetIds);
+    const keys = current.members.map((m) => m.key);
     setDraftKeys(keys);
-    const primaryStill = current.members.find(
-      (m) => m.kind === "still" && keys.includes(m.key)
+    setPrimaryKey(
+      current.members.find((m) => m.kind === "still")?.key || current.members[0]?.key || null
     );
-    const primary =
-      primaryStill?.key || keys[0] || current.members.find((m) => m.kind === "still")?.key || null;
-    setPrimaryKey(primary && keys.includes(primary) ? primary : keys[0] || null);
     setYear(current.year || "");
     setTitle(current.title || "");
     setStatus(null);
@@ -281,30 +278,14 @@ export function GroupBoard() {
   }, [addQuery, assets, draftSet]);
 
   function toggleDraft(asset: FlatAsset) {
-    // Must receive FlatAsset — passing asset.key (string) makes .key/.path undefined
-    // and deselection never removes the real draft key.
     const key = asset.key;
-    if (!key || !asset.path) return;
+    if (!key) return;
     setDraftKeys((prev) => {
       if (prev.includes(key)) {
-        setBlockedPaths((bp) => new Set(bp).add(asset.path));
-        setBlockedAssetIds((ba) => new Set(ba).add(asset.asset_id));
         const next = prev.filter((k) => k !== key);
         setPrimaryKey((p) => (p === key ? next[0] || null : p));
         return next;
       }
-      setBlockedPaths((bp) => {
-        if (!bp.has(asset.path)) return bp;
-        const next = new Set(bp);
-        next.delete(asset.path);
-        return next;
-      });
-      setBlockedAssetIds((ba) => {
-        if (!ba.has(asset.asset_id)) return ba;
-        const next = new Set(ba);
-        next.delete(asset.asset_id);
-        return next;
-      });
       return [...prev, key];
     });
   }
