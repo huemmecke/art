@@ -745,6 +745,13 @@ a.motif {
   color: #fff;
 }
 
+.group-file {
+  font-family: var(--studio-font-mono);
+  font-size: 0.7rem;
+  color: var(--studio-ink-soft);
+  word-break: break-all;
+}
+
 .group-suggest-thumb {
   display: block;
   width: 100%;

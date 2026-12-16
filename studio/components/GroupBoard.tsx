@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { pathsSharedAcrossWorks } from "@/lib/group-works";
 import { mediaUrl } from "@/lib/media";
 import type { FlatAsset } from "@/lib/types";
 
@@ -10,14 +11,19 @@ type AssetsResponse = {
   error?: string;
 };
 
+function fileLabel(asset: FlatAsset): string {
+  const base = (asset.path || "").split("/").pop() || asset.asset_id;
+  return base;
+}
+
 function Thumb({
   asset,
   eagerVideo = false,
 }: {
   asset: FlatAsset;
-  /** Volle Video-Preview nur sparsam (Primary) — sonst hängt /api/media. */
   eagerVideo?: boolean;
 }) {
+  // assetId erzwingt per-Asset-Thumb — kein gemeinsames Work-Preview
   const thumbUrl = mediaUrl(asset.path, { thumb: true, assetId: asset.asset_id });
   const fullUrl = mediaUrl(asset.path);
   const [broken, setBroken] = useState(false);
@@ -37,7 +43,7 @@ function Thumb({
       return (
         <div className="group-video-placeholder" aria-label="Video">
           <span>▶ Video</span>
-          <small>{asset.asset_id}</small>
+          <small>{fileLabel(asset)}</small>
         </div>
       );
     }
@@ -45,7 +51,7 @@ function Thumb({
       return (
         <div className="group-video-placeholder" aria-label="Video fehlt">
           <span>Video fehlt</span>
-          <small>{asset.path}</small>
+          <small>{fileLabel(asset)}</small>
         </div>
       );
     }
@@ -63,7 +69,7 @@ function Thumb({
     return (
       <div className="group-video-placeholder" aria-label="Bild fehlt">
         <span>Bild fehlt</span>
-        <small>{asset.path}</small>
+        <small>{fileLabel(asset)}</small>
       </div>
     );
   }
@@ -111,12 +117,14 @@ function MemberCard({
   asset,
   on,
   isPri,
+  sharedWarn,
   onToggle,
   onPrimary,
 }: {
   asset: FlatAsset;
   on: boolean;
   isPri: boolean;
+  sharedWarn?: boolean;
   onToggle: () => void;
   onPrimary: () => void;
 }) {
@@ -134,8 +142,10 @@ function MemberCard({
       </button>
       <div className="group-suggest-meta">
         <code>{asset.asset_id}</code>
+        <span className="group-file">{fileLabel(asset)}</span>
         <span>
           {asset.kind} · Jahr {asset.year || "—"}
+          {sharedWarn ? " · ⚠ Datei in mehreren Werken" : ""}
         </span>
         <div className="group-bucket-actions">
           <button type="button" className={on ? "ghost" : undefined} onClick={onToggle}>
@@ -187,6 +197,7 @@ export function GroupBoard() {
   }, [reload]);
 
   const cards = useMemo(() => buildWorkCards(assets), [assets]);
+  const pathDupes = useMemo(() => pathsSharedAcrossWorks(assets), [assets]);
 
   const queue = useMemo(() => {
     return cards.filter((c) => {
@@ -209,7 +220,6 @@ export function GroupBoard() {
   const safeIndex = queue.length ? Math.min(index, queue.length - 1) : 0;
   const current = queue[safeIndex] || null;
 
-  // Bestehende Gruppe laden: alle Members erstmal dabei
   useEffect(() => {
     if (!current) {
       setDraftKeys([]);
@@ -247,6 +257,10 @@ export function GroupBoard() {
     () => draftAssets.filter((a) => !(current?.members || []).some((m) => m.key === a.key)),
     [draftAssets, current]
   );
+  const dupeCount = useMemo(() => {
+    if (!current) return 0;
+    return current.members.filter((m) => pathDupes.has(m.path)).length;
+  }, [current, pathDupes]);
 
   const addHits = useMemo(() => {
     const q = addQuery.trim().toLowerCase();
@@ -261,6 +275,7 @@ export function GroupBoard() {
 
   function toggleDraft(asset: FlatAsset) {
     const key = asset.key;
+    if (!key) return;
     setDraftKeys((prev) => {
       if (prev.includes(key)) {
         const next = prev.filter((k) => k !== key);
@@ -393,6 +408,12 @@ export function GroupBoard() {
                 Gruppe <code>{current.work_id}</code> — {inGroup.length} dabei
                 {outGroup.length ? `, ${outGroup.length} rausgenommen` : ""}
               </p>
+              {dupeCount > 0 ? (
+                <p className="group-error">
+                  {dupeCount} Medien teilen Dateipfade mit anderen Werken — oft Ursache für
+                  „identische“ Vorschaubilder. Falsch Zugeordnete rausnehmen.
+                </p>
+              ) : null}
               <label>
                 Jahr
                 <input
@@ -421,7 +442,9 @@ export function GroupBoard() {
               In der Gruppe <span className="count">{inGroup.length}</span>
             </h2>
             <p className="group-drop-hint">
-              Das sind die bestehenden Zuordnungen. Falsch → „Rausnehmen“. Primary = Vorschaubild.
+              Bestehende Zuordnung. Falsch → „Rausnehmen“. Dateiname hilft, wenn Vorschaubilder
+              noch gleich aussehen (dann:{" "}
+              <code>build_web_previews.py --thumbs --posters</code>).
             </p>
             <div className="group-suggest-grid">
               {inGroup.map((asset) => (
@@ -430,6 +453,7 @@ export function GroupBoard() {
                   asset={asset}
                   on
                   isPri={primaryKey === asset.key}
+                  sharedWarn={pathDupes.has(asset.path)}
                   onToggle={() => toggleDraft(asset)}
                   onPrimary={() => setPrimaryKey(asset.key)}
                 />
@@ -451,10 +475,13 @@ export function GroupBoard() {
                       asset={asset}
                       on={false}
                       isPri={false}
+                      sharedWarn={pathDupes.has(asset.path)}
                       onToggle={() => toggleDraft(asset)}
                       onPrimary={() => {
+                        setDraftKeys((prev) =>
+                          prev.includes(asset.key) ? prev : [...prev, asset.key]
+                        );
                         setPrimaryKey(asset.key);
-                        toggleDraft(asset);
                       }}
                     />
                   ))}
@@ -487,7 +514,7 @@ export function GroupBoard() {
                       </div>
                       <div className="group-card-meta">
                         <span className="group-card-id">{asset.work_id}</span>
-                        <span className="group-card-year">{asset.year || "—"}</span>
+                        <span className="group-card-year">{fileLabel(asset)}</span>
                       </div>
                     </button>
                   ))}

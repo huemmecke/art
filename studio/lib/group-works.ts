@@ -75,6 +75,25 @@ export function flattenAssets(catalog: CatalogFile): FlatAsset[] {
   return out;
 }
 
+/** Same file listed under more than one work_id — common after bad merges. */
+export function pathsSharedAcrossWorks(assets: FlatAsset[]): Map<string, string[]> {
+  const byPath = new Map<string, Set<string>>();
+  for (const a of assets) {
+    if (!a.path) continue;
+    let set = byPath.get(a.path);
+    if (!set) {
+      set = new Set();
+      byPath.set(a.path, set);
+    }
+    set.add(a.work_id);
+  }
+  const dups = new Map<string, string[]>();
+  for (const [p, ids] of byPath) {
+    if (ids.size > 1) dups.set(p, [...ids].sort());
+  }
+  return dups;
+}
+
 function fileUid(absPath: string, length = 8): string {
   const h = crypto.createHash("sha256");
   const fd = fs.openSync(absPath, "r");

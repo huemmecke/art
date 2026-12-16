@@ -2,11 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { resolveDataRoot } from "@/lib/paths";
-import {
-  isVideoPath,
-  resolveAssetThumb,
-  resolvePreviewThumb,
-} from "@/lib/preview-media";
+import { isVideoPath, resolveAssetThumb, resolvePreviewThumb } from "@/lib/preview-media";
 import { resolveMediaFile } from "@/lib/resolve-media";
 
 export const runtime = "nodejs";
@@ -89,19 +85,31 @@ export async function GET(req: Request) {
   }
   const root = resolveDataRoot();
 
-  // Grid-Thumbs: kleines WebP/JPG statt Vollbild / Video (sonst friert der Mac ein)
+  // Thumbs: nie Work-Preview für einzelne Assets (sonst sehen __v3/__video1 identisch aus)
   if (wantThumb) {
     const assetId = url.searchParams.get("asset") || "";
-    const preview =
-      resolveAssetThumb(root, assetId) || resolvePreviewThumb(root, rel);
-    if (preview) {
-      const type = MIME[path.extname(preview).toLowerCase()] || "image/webp";
-      const size = fs.statSync(preview).size;
-      return streamFile(preview, type, size, null, "private, max-age=600");
+    const perAsset = resolveAssetThumb(root, assetId, rel);
+    if (perAsset) {
+      const type = MIME[path.extname(perAsset).toLowerCase()] || "image/webp";
+      const size = fs.statSync(perAsset).size;
+      return streamFile(perAsset, type, size, null, "private, max-age=600");
     }
-    if (isVideoPath(rel)) {
-      // Kein Video für Thumb-Requests — UI zeigt Placeholder
-      return new NextResponse(null, { status: 204 });
+    if (assetId) {
+      // Gruppen-Mitglied: eigenes Medium oder 204 — kein shared work preview
+      if (isVideoPath(rel)) {
+        return new NextResponse(null, { status: 204 });
+      }
+      // Still ohne thumb/{asset}.webp → unten echte Datei streamen
+    } else {
+      const workPrev = resolvePreviewThumb(root, rel);
+      if (workPrev) {
+        const type = MIME[path.extname(workPrev).toLowerCase()] || "image/webp";
+        const size = fs.statSync(workPrev).size;
+        return streamFile(workPrev, type, size, null, "private, max-age=600");
+      }
+      if (isVideoPath(rel)) {
+        return new NextResponse(null, { status: 204 });
+      }
     }
   }
 

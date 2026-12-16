@@ -49,7 +49,7 @@ function MotifThumb({ work }: { work: Work }) {
           loading="lazy"
           decoding="async"
           alt=""
-          src={mediaUrl(pick.path, { thumb: true, assetId: pick.asset_id })}
+          src={mediaUrl(pick.path, { thumb: true })}
           onError={() => setBroken(true)}
         />
       ) : (
@@ -57,7 +57,7 @@ function MotifThumb({ work }: { work: Work }) {
           loading="lazy"
           decoding="async"
           alt=""
-          src={mediaUrl(pick.path, { thumb: true, assetId: pick.asset_id })}
+          src={mediaUrl(pick.path, { thumb: true })}
           onError={() => setBroken(true)}
         />
       )}
