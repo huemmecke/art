@@ -412,7 +412,7 @@ export function GroupBoard() {
               {dupeCount > 0 ? (
                 <p className="group-error">
                   {dupeCount} Medien teilen Dateipfade mit anderen Werken — oft Ursache für
-                  „immer dasselbe“ Asset. Rausnehmen gilt sessionweit.
+                  „identische“ Vorschaubilder. Falsch Zugeordnete rausnehmen.
                 </p>
               ) : null}
               <label>
