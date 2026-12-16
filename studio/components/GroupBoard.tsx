@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { pathsSharedAcrossWorks } from "@/lib/group-works";
+import { draftKeysForMembers, pathsSharedAcrossWorks } from "@/lib/group-draft";
 import { mediaUrl } from "@/lib/media";
 import type { FlatAsset } from "@/lib/types";
 
@@ -145,7 +145,7 @@ function MemberCard({
         <span className="group-file">{fileLabel(asset)}</span>
         <span>
           {asset.kind} · Jahr {asset.year || "—"}
-          {sharedWarn ? " · ⚠ Datei in mehreren Werken" : ""}
+          {sharedWarn ? " · Datei in mehreren Werken" : ""}
         </span>
         <div className="group-bucket-actions">
           <button type="button" className={on ? "ghost" : undefined} onClick={onToggle}>
@@ -176,6 +176,9 @@ export function GroupBoard() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [doneIds, setDoneIds] = useState<Set<string>>(() => new Set());
+  /** Session: rausgenommene Pfade/IDs bleiben in anderen Queue-Werken unchecked. */
+  const [blockedPaths, setBlockedPaths] = useState<Set<string>>(() => new Set());
+  const [blockedAssetIds, setBlockedAssetIds] = useState<Set<string>>(() => new Set());
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -220,6 +223,7 @@ export function GroupBoard() {
   const safeIndex = queue.length ? Math.min(index, queue.length - 1) : 0;
   const current = queue[safeIndex] || null;
 
+  // Werkwechsel: Draft = Members minus session-gesperrte Duplikate (path / asset_id)
   useEffect(() => {
     if (!current) {
       setDraftKeys([]);
@@ -228,11 +232,14 @@ export function GroupBoard() {
       setTitle("");
       return;
     }
-    const keys = current.members.map((m) => m.key);
+    const keys = draftKeysForMembers(current.members, blockedPaths, blockedAssetIds);
     setDraftKeys(keys);
+    const primaryStill = current.members.find(
+      (m) => m.kind === "still" && keys.includes(m.key)
+    );
     const primary =
-      current.members.find((m) => m.kind === "still")?.key || current.members[0]?.key || null;
-    setPrimaryKey(primary);
+      primaryStill?.key || keys[0] || current.members.find((m) => m.kind === "still")?.key || null;
+    setPrimaryKey(primary && keys.includes(primary) ? primary : keys[0] || null);
     setYear(current.year || "");
     setTitle(current.title || "");
     setStatus(null);
@@ -274,14 +281,30 @@ export function GroupBoard() {
   }, [addQuery, assets, draftSet]);
 
   function toggleDraft(asset: FlatAsset) {
+    // Must receive FlatAsset — passing asset.key (string) makes .key/.path undefined
+    // and deselection never removes the real draft key.
     const key = asset.key;
-    if (!key) return;
+    if (!key || !asset.path) return;
     setDraftKeys((prev) => {
       if (prev.includes(key)) {
+        setBlockedPaths((bp) => new Set(bp).add(asset.path));
+        setBlockedAssetIds((ba) => new Set(ba).add(asset.asset_id));
         const next = prev.filter((k) => k !== key);
         setPrimaryKey((p) => (p === key ? next[0] || null : p));
         return next;
       }
+      setBlockedPaths((bp) => {
+        if (!bp.has(asset.path)) return bp;
+        const next = new Set(bp);
+        next.delete(asset.path);
+        return next;
+      });
+      setBlockedAssetIds((ba) => {
+        if (!ba.has(asset.asset_id)) return ba;
+        const next = new Set(ba);
+        next.delete(asset.asset_id);
+        return next;
+      });
       return [...prev, key];
     });
   }
@@ -411,7 +434,7 @@ export function GroupBoard() {
               {dupeCount > 0 ? (
                 <p className="group-error">
                   {dupeCount} Medien teilen Dateipfade mit anderen Werken — oft Ursache für
-                  „identische“ Vorschaubilder. Falsch Zugeordnete rausnehmen.
+                  „immer dasselbe“ Asset. Rausnehmen gilt sessionweit.
                 </p>
               ) : null}
               <label>
@@ -442,9 +465,7 @@ export function GroupBoard() {
               In der Gruppe <span className="count">{inGroup.length}</span>
             </h2>
             <p className="group-drop-hint">
-              Bestehende Zuordnung. Falsch → „Rausnehmen“. Dateiname hilft, wenn Vorschaubilder
-              noch gleich aussehen (dann:{" "}
-              <code>build_web_previews.py --thumbs --posters</code>).
+              Bestehende Zuordnung. Falsch → „Rausnehmen“. Dateiname hilft bei ähnlichen Previews.
             </p>
             <div className="group-suggest-grid">
               {inGroup.map((asset) => (
@@ -478,9 +499,7 @@ export function GroupBoard() {
                       sharedWarn={pathDupes.has(asset.path)}
                       onToggle={() => toggleDraft(asset)}
                       onPrimary={() => {
-                        setDraftKeys((prev) =>
-                          prev.includes(asset.key) ? prev : [...prev, asset.key]
-                        );
+                        toggleDraft(asset);
                         setPrimaryKey(asset.key);
                       }}
                     />
