@@ -731,9 +731,18 @@ a.motif {
   opacity: 1;
 }
 
+.group-suggest-card.off {
+  border-style: dashed;
+}
+
 .group-suggest-card.is-primary {
   outline: 2px solid var(--studio-accent);
   outline-offset: 1px;
+}
+
+.group-badge-out {
+  background: #7a1f1f;
+  color: #fff;
 }
 
 .group-suggest-thumb {

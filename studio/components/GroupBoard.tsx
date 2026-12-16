@@ -23,7 +23,6 @@ function Thumb({
   const [broken, setBroken] = useState(false);
   if (asset.kind === "video") {
     if (!eagerVideo) {
-      // Poster-WebP wenn vorhanden, sonst Placeholder (kein MP4 im Grid)
       if (!broken) {
         return (
           <img
@@ -88,7 +87,10 @@ type WorkCard = {
 
 function buildWorkCards(assets: FlatAsset[]): WorkCard[] {
   const map = new Map<string, WorkCard>();
+  const seen = new Set<string>();
   for (const a of assets) {
+    if (seen.has(a.key)) continue;
+    seen.add(a.key);
     let card = map.get(a.work_id);
     if (!card) {
       card = { work_id: a.work_id, year: a.year, title: a.title, members: [] };
@@ -97,13 +99,57 @@ function buildWorkCards(assets: FlatAsset[]): WorkCard[] {
     card.members.push(a);
   }
   const cards = [...map.values()];
-  // Systematisch: erst Mehrfach-Gruppen, dann nach ID
   cards.sort((a, b) => {
     const d = b.members.length - a.members.length;
     if (d) return d;
     return a.work_id.localeCompare(b.work_id, "en");
   });
   return cards;
+}
+
+function MemberCard({
+  asset,
+  on,
+  isPri,
+  onToggle,
+  onPrimary,
+}: {
+  asset: FlatAsset;
+  on: boolean;
+  isPri: boolean;
+  onToggle: () => void;
+  onPrimary: () => void;
+}) {
+  return (
+    <div className={`group-suggest-card${on ? " on" : " off"}${isPri ? " is-primary" : ""}`}>
+      <button
+        type="button"
+        className="group-suggest-thumb"
+        onClick={onPrimary}
+        title="Als Primary (Vorschaubild)"
+      >
+        <Thumb asset={asset} />
+        {asset.kind === "video" ? <span className="group-badge">Video</span> : null}
+        {!on ? <span className="group-badge group-badge-out">raus</span> : null}
+      </button>
+      <div className="group-suggest-meta">
+        <code>{asset.asset_id}</code>
+        <span>
+          {asset.kind} · Jahr {asset.year || "—"}
+        </span>
+        <div className="group-bucket-actions">
+          <button type="button" className={on ? "ghost" : undefined} onClick={onToggle}>
+            {on ? "Rausnehmen" : "Wieder dabei"}
+          </button>
+          {on ? (
+            <button type="button" className="ghost" onClick={onPrimary} disabled={isPri}>
+              {isPri ? "Primary ✓" : "Primary"}
+            </button>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function GroupBoard() {
@@ -152,7 +198,6 @@ export function GroupBoard() {
     });
   }, [cards, queueFilter, doneIds]);
 
-  // Wenn „Mehrfach“ leer ist, Hinweis statt toter UI
   const emptyHint = useMemo(() => {
     if (loading || queue.length) return null;
     if (queueFilter === "multi") {
@@ -164,7 +209,7 @@ export function GroupBoard() {
   const safeIndex = queue.length ? Math.min(index, queue.length - 1) : 0;
   const current = queue[safeIndex] || null;
 
-  // Wenn Werk wechselt: Draft = alle gefundenen Members
+  // Bestehende Gruppe laden: alle Members erstmal dabei
   useEffect(() => {
     if (!current) {
       setDraftKeys([]);
@@ -190,6 +235,18 @@ export function GroupBoard() {
     [assets, draftSet]
   );
   const primaryAsset = draftAssets.find((a) => a.key === primaryKey) || draftAssets[0] || null;
+  const inGroup = useMemo(
+    () => (current?.members || []).filter((m) => draftSet.has(m.key)),
+    [current, draftSet]
+  );
+  const outGroup = useMemo(
+    () => (current?.members || []).filter((m) => !draftSet.has(m.key)),
+    [current, draftSet]
+  );
+  const extraDraft = useMemo(
+    () => draftAssets.filter((a) => !(current?.members || []).some((m) => m.key === a.key)),
+    [draftAssets, current]
+  );
 
   const addHits = useMemo(() => {
     const q = addQuery.trim().toLowerCase();
@@ -202,7 +259,8 @@ export function GroupBoard() {
       .slice(0, 40);
   }, [addQuery, assets, draftSet]);
 
-  function toggleDraft(key: string) {
+  function toggleDraft(asset: FlatAsset) {
+    const key = asset.key;
     setDraftKeys((prev) => {
       if (prev.includes(key)) {
         const next = prev.filter((k) => k !== key);
@@ -226,7 +284,6 @@ export function GroupBoard() {
   function skip() {
     if (!current) return;
     setDoneIds((prev) => new Set(prev).add(current.work_id));
-    // index stays — next item slides into place
   }
 
   async function confirmGroup() {
@@ -271,7 +328,7 @@ export function GroupBoard() {
         <div>
           <h1 className="group-title">Gruppieren</h1>
           <p className="group-sub">
-            Systematisch: Vorschläge der Pipeline prüfen · rausnehmen · dazunehmen · Jahr setzen
+            Bestehende Pipeline-Gruppe prüfen · falsch Zugeordnete rausnehmen · ggf. dazunehmen
           </p>
         </div>
         <div className="group-header-actions">
@@ -303,7 +360,7 @@ export function GroupBoard() {
         </button>
         <span className="count">
           {queue.length ? `${safeIndex + 1} / ${queue.length}` : loading ? "…" : "0"}
-          {current ? ` · ${current.work_id} · ${current.members.length} gefunden` : ""}
+          {current ? ` · ${current.work_id} · ${current.members.length} Medien` : ""}
         </span>
         <button
           type="button"
@@ -332,6 +389,10 @@ export function GroupBoard() {
               <div className="group-hero-media placeholder">kein Medium</div>
             )}
             <div className="group-form">
+              <p className="group-drop-hint" style={{ marginTop: 0 }}>
+                Gruppe <code>{current.work_id}</code> — {inGroup.length} dabei
+                {outGroup.length ? `, ${outGroup.length} rausgenommen` : ""}
+              </p>
               <label>
                 Jahr
                 <input
@@ -355,52 +416,52 @@ export function GroupBoard() {
             </div>
           </section>
 
-          <section className="group-suggestions" aria-label="Vorschläge">
+          <section className="group-suggestions" aria-label="Gruppenmitglieder">
             <h2>
-              Vorgeschlagen <span className="count">{draftAssets.length} in Gruppe</span>
+              In der Gruppe <span className="count">{inGroup.length}</span>
             </h2>
             <p className="group-drop-hint">
-              Haken = bleibt in der Gruppe. Primary markieren. Entfernte bleiben als eigene Datei/Werk.
+              Das sind die bestehenden Zuordnungen. Falsch → „Rausnehmen“. Primary = Vorschaubild.
             </p>
             <div className="group-suggest-grid">
-              {current.members.map((asset) => {
-                const on = draftSet.has(asset.key);
-                const isPri = primaryKey === asset.key;
-                return (
-                  <div
-                    key={asset.key}
-                    className={`group-suggest-card${on ? " on" : " off"}${isPri ? " is-primary" : ""}`}
-                  >
-                    <button
-                      type="button"
-                      className="group-suggest-thumb"
-                      onClick={() => setPrimaryKey(asset.key)}
-                      title="Als Primary (Vorschaubild)"
-                    >
-                      <Thumb asset={asset} />
-                      {asset.kind === "video" ? <span className="group-badge">Video</span> : null}
-                    </button>
-                    <div className="group-suggest-meta">
-                      <code>{asset.asset_id}</code>
-                      <span>
-                        {asset.kind} · Jahr {asset.year || "—"}
-                      </span>
-                      <div className="group-bucket-actions">
-                        <label className="group-check">
-                          <input type="checkbox" checked={on} onChange={() => toggleDraft(asset.key)} />
-                          dabei
-                        </label>
-                        <button type="button" className="ghost" onClick={() => setPrimaryKey(asset.key)}>
-                          {isPri ? "Primary ✓" : "Primary"}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+              {inGroup.map((asset) => (
+                <MemberCard
+                  key={asset.key}
+                  asset={asset}
+                  on
+                  isPri={primaryKey === asset.key}
+                  onToggle={() => toggleDraft(asset)}
+                  onPrimary={() => setPrimaryKey(asset.key)}
+                />
+              ))}
             </div>
 
-            {/* Zusätzlich aus anderen Werken */}
+            {outGroup.length ? (
+              <>
+                <h2>
+                  Rausgenommen <span className="count">{outGroup.length}</span>
+                </h2>
+                <p className="group-drop-hint">
+                  Bleiben eigene Dateien/Werke. „Wieder dabei“ macht die Zuordnung rückgängig.
+                </p>
+                <div className="group-suggest-grid">
+                  {outGroup.map((asset) => (
+                    <MemberCard
+                      key={asset.key}
+                      asset={asset}
+                      on={false}
+                      isPri={false}
+                      onToggle={() => toggleDraft(asset)}
+                      onPrimary={() => {
+                        setPrimaryKey(asset.key);
+                        toggleDraft(asset);
+                      }}
+                    />
+                  ))}
+                </div>
+              </>
+            ) : null}
+
             <div className="group-add">
               <h3>Dazu nehmen</h3>
               <input
@@ -417,7 +478,7 @@ export function GroupBoard() {
                       key={asset.key}
                       type="button"
                       className="group-card"
-                      onClick={() => toggleDraft(asset.key)}
+                      onClick={() => toggleDraft(asset)}
                       title={`${asset.work_id}\n${asset.path}`}
                     >
                       <div className="group-card-thumb">
@@ -434,26 +495,20 @@ export function GroupBoard() {
               ) : null}
             </div>
 
-            {/* Extra draft members not in original suggestions */}
-            {draftAssets.some((a) => !current.members.some((m) => m.key === a.key)) ? (
+            {extraDraft.length ? (
               <div className="group-extra">
                 <h3>Zusätzlich in der Gruppe</h3>
                 <div className="group-suggest-grid">
-                  {draftAssets
-                    .filter((a) => !current.members.some((m) => m.key === a.key))
-                    .map((asset) => (
-                      <div key={asset.key} className="group-suggest-card on">
-                        <div className="group-suggest-thumb">
-                          <Thumb asset={asset} />
-                        </div>
-                        <div className="group-suggest-meta">
-                          <code>{asset.work_id}</code>
-                          <button type="button" className="ghost" onClick={() => toggleDraft(asset.key)}>
-                            Entfernen
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                  {extraDraft.map((asset) => (
+                    <MemberCard
+                      key={asset.key}
+                      asset={asset}
+                      on
+                      isPri={primaryKey === asset.key}
+                      onToggle={() => toggleDraft(asset)}
+                      onPrimary={() => setPrimaryKey(asset.key)}
+                    />
+                  ))}
                 </div>
               </div>
             ) : null}
