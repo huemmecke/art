@@ -10,6 +10,7 @@ type Info = {
   catalog_exists: boolean;
   work_count?: number;
   asset_count?: number;
+  preview_count?: number;
   demo?: boolean;
 };
 
@@ -101,6 +102,13 @@ export function Shell({
             Motive: <strong>{motiveCount ?? "—"}</strong>
             {typeof info?.asset_count === "number" ? (
               <> · Assets: <strong>{info.asset_count}</strong></>
+            ) : null}
+            {typeof info?.preview_count === "number" ? (
+              <>
+                <br />
+                WebP-Previews: <strong>{info.preview_count}</strong>
+                {info.preview_count === 0 ? " ← build_web_previews.py" : ""}
+              </>
             ) : null}
           </div>
           <div style={{ marginTop: "0.5rem" }}>Data root</div>

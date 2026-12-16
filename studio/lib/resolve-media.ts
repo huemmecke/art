@@ -94,24 +94,37 @@ export function resolveMediaFile(root: string, rel: string): string | null {
     if (existsFile(abs)) return abs;
   }
 
-  // Letzter Versuch: Stem ohne Extension, erste passende Datei in ready/
-  if (fs.existsSync(readyDir)) {
+  // Letzter Versuch: Stem ohne Extension (cached readdir — sonst hängt jeder Miss)
+  const listing = listReadyCached(readyDir);
+  if (listing) {
     const stems = new Set(
       readyNameCandidates(base).map((n) => n.replace(/\.[^.]+$/, "").toLowerCase())
     );
-    try {
-      for (const ent of fs.readdirSync(readyDir)) {
-        if (ent.startsWith(".")) continue;
-        const stem = ent.replace(/\.[^.]+$/, "").toLowerCase();
-        if (stems.has(stem)) {
-          const hit = path.join(readyDir, ent);
-          if (existsFile(hit)) return hit;
-        }
+    for (const ent of listing) {
+      const stem = ent.replace(/\.[^.]+$/, "").toLowerCase();
+      if (stems.has(stem)) {
+        const hit = path.join(readyDir, ent);
+        if (existsFile(hit)) return hit;
       }
-    } catch {
-      /* ignore */
     }
   }
 
   return null;
+}
+
+const readyListCache = new Map<string, { at: number; names: string[] }>();
+const READY_LIST_TTL_MS = 15_000;
+
+function listReadyCached(readyDir: string): string[] | null {
+  if (!fs.existsSync(readyDir)) return null;
+  const now = Date.now();
+  const hit = readyListCache.get(readyDir);
+  if (hit && now - hit.at < READY_LIST_TTL_MS) return hit.names;
+  try {
+    const names = fs.readdirSync(readyDir).filter((n) => n && !n.startsWith("."));
+    readyListCache.set(readyDir, { at: now, names });
+    return names;
+  } catch {
+    return null;
+  }
 }

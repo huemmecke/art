@@ -99,6 +99,7 @@ cp -f "$tmp/art/catalog/scripts/export_art_hooks_photos.sh" "$ROOT/catalog/scrip
 cp -f "$tmp/art/catalog/scripts/sync_studio_mac.sh" "$ROOT/catalog/scripts/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/scripts/studio_doctor_mac.sh" "$ROOT/catalog/scripts/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/scripts/repair_catalog_media_paths.py" "$ROOT/catalog/scripts/" 2>/dev/null || true
+cp -f "$tmp/art/catalog/scripts/build_web_previews.py" "$ROOT/catalog/scripts/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/Katalog-fotos-export.command" "$ROOT/catalog/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/Katalog-fotos-export-hooks.command" "$ROOT/catalog/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/docs/apple-photos-export.md" "$ROOT/catalog/docs/" 2>/dev/null || true

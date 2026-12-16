@@ -18,10 +18,23 @@ function Thumb({
   /** Volle Video-Preview nur sparsam (Primary) — sonst hängt /api/media. */
   eagerVideo?: boolean;
 }) {
-  const url = mediaUrl(asset.path);
+  const thumbUrl = mediaUrl(asset.path, { thumb: true, assetId: asset.asset_id });
+  const fullUrl = mediaUrl(asset.path);
   const [broken, setBroken] = useState(false);
   if (asset.kind === "video") {
     if (!eagerVideo) {
+      // Poster-WebP wenn vorhanden, sonst Placeholder (kein MP4 im Grid)
+      if (!broken) {
+        return (
+          <img
+            loading="lazy"
+            decoding="async"
+            alt=""
+            src={thumbUrl}
+            onError={() => setBroken(true)}
+          />
+        );
+      }
       return (
         <div className="group-video-placeholder" aria-label="Video">
           <span>▶ Video</span>
@@ -42,7 +55,7 @@ function Thumb({
         muted
         preload="metadata"
         playsInline
-        src={`${url}#t=0.1`}
+        src={`${fullUrl}#t=0.1`}
         onError={() => setBroken(true)}
       />
     );
@@ -60,7 +73,7 @@ function Thumb({
       loading="lazy"
       decoding="async"
       alt=""
-      src={url}
+      src={thumbUrl}
       onError={() => setBroken(true)}
     />
   );

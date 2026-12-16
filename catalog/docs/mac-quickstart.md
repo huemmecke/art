@@ -8,12 +8,25 @@ Projektroot (iCloud, oft **kein** `.git`):
 
 **zsh:** Nur nackte Befehle pasten — keine `#`-Kommentare und keine `1)` / `2)`-Nummerierung (sonst `cd: too many arguments` oder `parse error near ')'`).
 
+## WebP-Vorschaubilder (wichtig — sonst hängt Studio)
+
+Ohne Previews lädt das Grid Vollbilder/Videos und friert ein.
+
+```bash
+cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
+source catalog/.venv/bin/activate
+export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv
+python catalog/scripts/build_web_previews.py --thumbs --posters
+```
+
+Ausgabe: `~/CatalogData/werkarchiv/derivatives/preview/{work_id}.webp`
+
 ## Studio mit CatalogData
 
 ```bash
 lsof -nP -iTCP:8787 -sTCP:LISTEN -t | xargs kill -9 2>/dev/null
 sleep 1
-cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv/studio"
+cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
 export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv
 npm run studio
 ```

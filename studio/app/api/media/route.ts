@@ -2,6 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { resolveDataRoot } from "@/lib/paths";
+import {
+  isVideoPath,
+  resolveAssetThumb,
+  resolvePreviewThumb,
+} from "@/lib/preview-media";
 import { resolveMediaFile } from "@/lib/resolve-media";
 
 export const runtime = "nodejs";
@@ -20,6 +25,7 @@ const MIME: Record<string, string> = {
 };
 
 const VIDEO_EXTS = new Set([".mov", ".mp4", ".m4v"]);
+const STREAM_AFTER = 512 * 1024;
 
 function parseRange(rangeHeader: string | null, size: number): { start: number; end: number } | null {
   if (!rangeHeader || !rangeHeader.startsWith("bytes=")) return null;
@@ -40,13 +46,65 @@ function parseRange(rangeHeader: string | null, size: number): { start: number; 
   return { start, end };
 }
 
+function streamFile(
+  file: string,
+  type: string,
+  size: number,
+  range: { start: number; end: number } | null,
+  cache: string
+) {
+  if (range) {
+    const { start, end } = range;
+    const chunkSize = end - start + 1;
+    const stream = fs.createReadStream(file, { start, end });
+    return new NextResponse(stream as unknown as BodyInit, {
+      status: 206,
+      headers: {
+        "Content-Type": type,
+        "Content-Length": String(chunkSize),
+        "Content-Range": `bytes ${start}-${end}/${size}`,
+        "Accept-Ranges": "bytes",
+        "Cache-Control": cache,
+      },
+    });
+  }
+  const stream = fs.createReadStream(file);
+  return new NextResponse(stream as unknown as BodyInit, {
+    status: 200,
+    headers: {
+      "Content-Type": type,
+      "Content-Length": String(size),
+      "Accept-Ranges": "bytes",
+      "Cache-Control": cache,
+    },
+  });
+}
+
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const rel = url.searchParams.get("path") || "";
+  const wantThumb = url.searchParams.get("thumb") === "1";
   if (!rel || rel.includes("..")) {
     return NextResponse.json({ error: "bad path" }, { status: 400 });
   }
   const root = resolveDataRoot();
+
+  // Grid-Thumbs: kleines WebP/JPG statt Vollbild / Video (sonst friert der Mac ein)
+  if (wantThumb) {
+    const assetId = url.searchParams.get("asset") || "";
+    const preview =
+      resolveAssetThumb(root, assetId) || resolvePreviewThumb(root, rel);
+    if (preview) {
+      const type = MIME[path.extname(preview).toLowerCase()] || "image/webp";
+      const size = fs.statSync(preview).size;
+      return streamFile(preview, type, size, null, "private, max-age=600");
+    }
+    if (isVideoPath(rel)) {
+      // Kein Video für Thumb-Requests — UI zeigt Placeholder
+      return new NextResponse(null, { status: 204 });
+    }
+  }
+
   const safe = resolveMediaFile(root, rel);
   if (!safe) {
     return NextResponse.json(
@@ -61,37 +119,13 @@ export async function GET(req: Request) {
   }
   const ext = path.extname(safe).toLowerCase();
   const type = MIME[ext] || "application/octet-stream";
-  const stat = fs.statSync(safe);
-  const size = stat.size;
+  const size = fs.statSync(safe).size;
   const isVideo = VIDEO_EXTS.has(ext);
   const range = parseRange(req.headers.get("range"), size);
+  const cache = wantThumb ? "private, max-age=300" : "private, max-age=120";
 
-  if (isVideo || size > 2 * 1024 * 1024) {
-    if (range) {
-      const { start, end } = range;
-      const chunkSize = end - start + 1;
-      const stream = fs.createReadStream(safe, { start, end });
-      return new NextResponse(stream as unknown as BodyInit, {
-        status: 206,
-        headers: {
-          "Content-Type": type,
-          "Content-Length": String(chunkSize),
-          "Content-Range": `bytes ${start}-${end}/${size}`,
-          "Accept-Ranges": "bytes",
-          "Cache-Control": "private, max-age=120",
-        },
-      });
-    }
-    const stream = fs.createReadStream(safe);
-    return new NextResponse(stream as unknown as BodyInit, {
-      status: 200,
-      headers: {
-        "Content-Type": type,
-        "Content-Length": String(size),
-        "Accept-Ranges": "bytes",
-        "Cache-Control": "private, max-age=120",
-      },
-    });
+  if (isVideo || size > STREAM_AFTER) {
+    return streamFile(safe, type, size, range, cache);
   }
 
   const data = fs.readFileSync(safe);
@@ -99,7 +133,7 @@ export async function GET(req: Request) {
     headers: {
       "Content-Type": type,
       "Content-Length": String(data.length),
-      "Cache-Control": "private, max-age=120",
+      "Cache-Control": cache,
       "Accept-Ranges": "bytes",
     },
   });

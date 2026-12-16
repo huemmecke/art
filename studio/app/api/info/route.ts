@@ -26,17 +26,43 @@ export async function GET() {
   let assetCount = 0;
   if (catalogExists) {
     try {
-      const raw = JSON.parse(fs.readFileSync(catalogPath, "utf8")) as {
-        work_count?: number;
-        asset_count?: number;
-        works?: unknown[];
-        assets?: unknown[];
-      };
-      workCount = Number(raw.work_count ?? raw.works?.length ?? 0);
-      assetCount = Number(raw.asset_count ?? raw.assets?.length ?? 0);
+      // Nur Header lesen wenn möglich — volle Parse blockiert große Kataloge
+      const st = fs.statSync(catalogPath);
+      const headBytes = Math.min(st.size, 256 * 1024);
+      const fd = fs.openSync(catalogPath, "r");
+      const buf = Buffer.alloc(headBytes);
+      fs.readSync(fd, buf, 0, headBytes, 0);
+      fs.closeSync(fd);
+      const head = buf.toString("utf8");
+      const wm = head.match(/"work_count"\s*:\s*(\d+)/);
+      const am = head.match(/"asset_count"\s*:\s*(\d+)/);
+      if (wm) {
+        workCount = Number(wm[1]);
+        assetCount = am ? Number(am[1]) : 0;
+      } else if (st.size < 8_000_000) {
+        const raw = JSON.parse(fs.readFileSync(catalogPath, "utf8")) as {
+          work_count?: number;
+          asset_count?: number;
+          works?: unknown[];
+          assets?: unknown[];
+        };
+        workCount = Number(raw.work_count ?? raw.works?.length ?? 0);
+        assetCount = Number(raw.asset_count ?? raw.assets?.length ?? 0);
+      }
     } catch {
       /* ignore parse errors — catalog_exists still true */
     }
+  }
+  const previewDir = `${dataRoot}/derivatives/preview`;
+  let previewCount = 0;
+  try {
+    if (fs.existsSync(previewDir)) {
+      previewCount = fs
+        .readdirSync(previewDir)
+        .filter((n) => /\.(webp|jpe?g)$/i.test(n)).length;
+    }
+  } catch {
+    /* ignore */
   }
   const demo =
     process.env.STUDIO_DEMO === "1" ||
@@ -48,6 +74,7 @@ export async function GET() {
     catalog_exists: catalogExists,
     work_count: workCount,
     asset_count: assetCount,
+    preview_count: previewCount,
     demo,
     plan_path: PLAN_PATH,
     studio_root: STUDIO_ROOT,

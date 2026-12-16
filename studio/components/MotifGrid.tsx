@@ -1,24 +1,68 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { allMembers, isVideoMember, workTechnique, workTitle, workYear } from "@/lib/catalog-client";
 import { mediaUrl } from "@/lib/media";
 import { displayVocab, type ArchiveProfile } from "@/lib/vocab";
 import type { Work } from "@/lib/types";
 
 function MotifThumb({ work }: { work: Work }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [broken, setBroken] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setVisible(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "240px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   const members = allMembers(work);
   const frontalId = work.presentation?.frontal_asset_id;
   const frontal = members.find((m) => m.asset_id === frontalId) || members.find((m) => m.role === "frontal");
   const still = members.find((m) => !isVideoMember(m));
   const pick = frontal || still || members[0];
-  if (!pick?.path) return <div className="placeholder">kein Medium</div>;
-  const url = mediaUrl(pick.path);
-  if (isVideoMember(pick)) {
-    return <video muted preload="metadata" src={`${url}#t=0.1`} />;
-  }
-  return <img loading="lazy" alt="" src={url} />;
+  const isVideo = pick ? isVideoMember(pick) : false;
+
+  return (
+    <div ref={ref} className="motif-thumb-inner">
+      {!pick?.path ? (
+        <div className="placeholder">kein Medium</div>
+      ) : !visible ? (
+        <div className="placeholder">…</div>
+      ) : broken || (isVideo && !pick.path) ? (
+        <div className="placeholder">{isVideo ? "▶ Video" : "fehlt"}</div>
+      ) : isVideo ? (
+        // Nie Vollvideo im Grid — nur Poster/Preview wenn Server WebP liefert
+        <img
+          loading="lazy"
+          decoding="async"
+          alt=""
+          src={mediaUrl(pick.path, { thumb: true, assetId: pick.asset_id })}
+          onError={() => setBroken(true)}
+        />
+      ) : (
+        <img
+          loading="lazy"
+          decoding="async"
+          alt=""
+          src={mediaUrl(pick.path, { thumb: true, assetId: pick.asset_id })}
+          onError={() => setBroken(true)}
+        />
+      )}
+    </div>
+  );
 }
 
 export function MotifGrid({
