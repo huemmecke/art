@@ -115,14 +115,11 @@ chmod +x "$ROOT/scripts/start-studio.mjs" "$ROOT/Katalog-studio.command" \
 echo
 echo "OK: studio/, fonts/, catalog/config/ und Root-Launcher aktualisiert"
 echo
-echo "1) Prüfen (soll works ≫ 1, kein fixtures):"
+echo "Als Nächstes (zsh: Zeilen einzeln, ohne Kommentare):"
 echo "  bash \"$ROOT/catalog/scripts/studio_doctor_mac.sh\""
-echo "2) Start mit echten Daten:"
-echo "  cd \"$ROOT\""
 echo "  export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv"
 echo "  lsof -nP -iTCP:8787 -sTCP:LISTEN -t | xargs kill -9 2>/dev/null || true"
+echo "  cd \"$ROOT\""
 echo "  npm run studio"
-echo "3) Browser NUR: http://127.0.0.1:8787/katalog"
-echo "   (nicht Cursor-Cloud-Preview — das ist Demo-Fixtures)"
-echo "4) Check:"
-echo "  curl -s http://127.0.0.1:8787/api/info | python3 -m json.tool"
+echo "Browser NUR: http://127.0.0.1:8787/katalog"
+echo "Check: curl -s http://127.0.0.1:8787/api/info | python3 -m json.tool"
