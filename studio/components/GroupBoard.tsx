@@ -15,63 +15,36 @@ type AssetsResponse = {
 };
 
 function fileLabel(asset: FlatAsset): string {
-  const base = (asset.path || "").split("/").pop() || asset.asset_id;
-  return base;
+  return (asset.path || "").split("/").pop() || asset.asset_id;
 }
 
-function Thumb({
-  asset,
-  eagerVideo = false,
-}: {
-  asset: FlatAsset;
-  eagerVideo?: boolean;
-}) {
-  // assetId erzwingt per-Asset-Thumb — kein gemeinsames Work-Preview
+function Thumb({ asset }: { asset: FlatAsset }) {
   const thumbUrl = mediaUrl(asset.path, { thumb: true, assetId: asset.asset_id });
-  const fullUrl = mediaUrl(asset.path);
   const [broken, setBroken] = useState(false);
-  if (asset.kind === "video") {
-    if (!eagerVideo) {
-      if (!broken) {
-        return (
-          <img
-            loading="lazy"
-            decoding="async"
-            alt=""
-            src={thumbUrl}
-            onError={() => setBroken(true)}
-          />
-        );
-      }
+  if (broken || asset.kind === "video") {
+    // Videos: Poster-Thumb versuchen, sonst Platzhalter (kein MP4 im Grid)
+    if (!broken && asset.kind === "video") {
+      return (
+        <img
+          loading="lazy"
+          decoding="async"
+          alt=""
+          src={thumbUrl}
+          onError={() => setBroken(true)}
+        />
+      );
+    }
+    if (asset.kind === "video") {
       return (
         <div className="group-video-placeholder" aria-label="Video">
-          <span>▶ Video</span>
-          <small>{fileLabel(asset)}</small>
-        </div>
-      );
-    }
-    if (broken) {
-      return (
-        <div className="group-video-placeholder" aria-label="Video fehlt">
-          <span>Video fehlt</span>
+          <span>▶</span>
           <small>{fileLabel(asset)}</small>
         </div>
       );
     }
     return (
-      <video
-        muted
-        preload="metadata"
-        playsInline
-        src={`${fullUrl}#t=0.1`}
-        onError={() => setBroken(true)}
-      />
-    );
-  }
-  if (broken) {
-    return (
-      <div className="group-video-placeholder" aria-label="Bild fehlt">
-        <span>Bild fehlt</span>
+      <div className="group-video-placeholder" aria-label="fehlt">
+        <span>?</span>
         <small>{fileLabel(asset)}</small>
       </div>
     );
@@ -116,55 +89,11 @@ function buildWorkCards(assets: FlatAsset[]): WorkCard[] {
   return cards;
 }
 
-function MemberCard({
-  asset,
-  on,
-  isPri,
-  sharedWarn,
-  onToggle,
-  onPrimary,
-}: {
-  asset: FlatAsset;
-  on: boolean;
-  isPri: boolean;
-  sharedWarn?: boolean;
-  onToggle: () => void;
-  onPrimary: () => void;
-}) {
-  return (
-    <div className={`group-suggest-card${on ? " on" : " off"}${isPri ? " is-primary" : ""}`}>
-      <button
-        type="button"
-        className="group-suggest-thumb"
-        onClick={onPrimary}
-        title="Als Primary (Vorschaubild)"
-      >
-        <Thumb asset={asset} />
-        {asset.kind === "video" ? <span className="group-badge">Video</span> : null}
-        {!on ? <span className="group-badge group-badge-out">raus</span> : null}
-      </button>
-      <div className="group-suggest-meta">
-        <code>{asset.asset_id}</code>
-        <span className="group-file">{fileLabel(asset)}</span>
-        <span>
-          {asset.kind} · Jahr {asset.year || "—"}
-          {sharedWarn ? " · Datei in mehreren Werken" : ""}
-        </span>
-        <div className="group-bucket-actions">
-          <button type="button" className={on ? "ghost" : undefined} onClick={onToggle}>
-            {on ? "Rausnehmen" : "Wieder dabei"}
-          </button>
-          {on ? (
-            <button type="button" className="ghost" onClick={onPrimary} disabled={isPri}>
-              {isPri ? "Primary ✓" : "Primary"}
-            </button>
-          ) : null}
-        </div>
-      </div>
-    </div>
-  );
-}
-
+/**
+ * Einfaches Gruppieren:
+ * - links: aktuelle Gruppe (✕ = raus, Klick = Hauptbild)
+ * - rechts: Gesamtpool (Klick = dazu)
+ */
 export function GroupBoard() {
   const [assets, setAssets] = useState<FlatAsset[]>([]);
   const [loading, setLoading] = useState(true);
@@ -174,12 +103,10 @@ export function GroupBoard() {
   const [draftKeys, setDraftKeys] = useState<string[]>([]);
   const [primaryKey, setPrimaryKey] = useState<string | null>(null);
   const [year, setYear] = useState("");
-  const [title, setTitle] = useState("");
-  const [addQuery, setAddQuery] = useState("");
+  const [poolQuery, setPoolQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [doneIds, setDoneIds] = useState<Set<string>>(() => new Set());
-  /** Session: Rausnehmen gilt auch in der nächsten Queue-Gruppe (gleiche Datei/ID). */
   const [blockedPaths, setBlockedPaths] = useState<Set<string>>(() => new Set());
   const [blockedAssetIds, setBlockedAssetIds] = useState<Set<string>>(() => new Set());
 
@@ -215,24 +142,14 @@ export function GroupBoard() {
     });
   }, [cards, queueFilter, doneIds]);
 
-  const emptyHint = useMemo(() => {
-    if (loading || queue.length) return null;
-    if (queueFilter === "multi") {
-      return "Keine Mehrfach-Gruppen — Filter auf „mit Video“ oder „alle Werke“ stellen.";
-    }
-    return "Warteschlange leer.";
-  }, [loading, queue.length, queueFilter]);
-
   const safeIndex = queue.length ? Math.min(index, queue.length - 1) : 0;
   const current = queue[safeIndex] || null;
 
-  // Werkwechsel: bestehende Members, ohne session-rausgenommene Pfade/IDs
   useEffect(() => {
     if (!current) {
       setDraftKeys([]);
       setPrimaryKey(null);
       setYear("");
-      setTitle("");
       return;
     }
     const keys = draftKeysForMembers(current.members, blockedPaths, blockedAssetIds);
@@ -242,82 +159,80 @@ export function GroupBoard() {
     );
     setPrimaryKey(primaryStill?.key || keys[0] || null);
     setYear(current.year || "");
-    setTitle(current.title || "");
     setStatus(null);
-    setAddQuery("");
-    // blocked* nur beim Werkwechsel lesen — nicht bei jedem Rausnehmen Jahr/Titel resetten
+    setPoolQuery("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.work_id]);
 
   const draftSet = useMemo(() => new Set(draftKeys), [draftKeys]);
-  const draftAssets = useMemo(
-    () => assets.filter((a) => draftSet.has(a.key)),
-    [assets, draftSet]
-  );
-  const primaryAsset = draftAssets.find((a) => a.key === primaryKey) || draftAssets[0] || null;
-  const inGroup = useMemo(
-    () => (current?.members || []).filter((m) => draftSet.has(m.key)),
-    [current, draftSet]
-  );
-  const outGroup = useMemo(
-    () => (current?.members || []).filter((m) => !draftSet.has(m.key)),
-    [current, draftSet]
-  );
-  const extraDraft = useMemo(
-    () => draftAssets.filter((a) => !(current?.members || []).some((m) => m.key === a.key)),
-    [draftAssets, current]
-  );
-  const dupeCount = useMemo(() => {
-    if (!current) return 0;
-    return current.members.filter((m) => pathDupes.has(m.path)).length;
-  }, [current, pathDupes]);
 
-  const addHits = useMemo(() => {
-    const q = addQuery.trim().toLowerCase();
-    if (q.length < 2) return [];
-    return assets
-      .filter((a) => !draftSet.has(a.key))
-      .filter((a) =>
+  const byKey = useMemo(() => {
+    const m = new Map<string, FlatAsset>();
+    for (const a of assets) m.set(a.key, a);
+    return m;
+  }, [assets]);
+
+  const groupAssets = useMemo(() => {
+    return draftKeys.map((k) => byKey.get(k)).filter(Boolean) as FlatAsset[];
+  }, [draftKeys, byKey]);
+
+  const primaryAsset =
+    groupAssets.find((a) => a.key === primaryKey) || groupAssets[0] || null;
+
+  const poolAssets = useMemo(() => {
+    const q = poolQuery.trim().toLowerCase();
+    let list = assets.filter((a) => !draftSet.has(a.key));
+    if (q) {
+      list = list.filter((a) =>
         [a.work_id, a.asset_id, a.path, a.year, a.title].join(" ").toLowerCase().includes(q)
-      )
-      .slice(0, 40);
-  }, [addQuery, assets, draftSet]);
+      );
+    } else if (current?.year) {
+      // Ohne Suche: gleiches Jahr zuerst, dann Rest
+      const y = current.year;
+      list = [...list].sort((a, b) => {
+        const ay = a.year === y ? 0 : 1;
+        const by = b.year === y ? 0 : 1;
+        if (ay !== by) return ay - by;
+        return a.path.localeCompare(b.path, "en");
+      });
+    }
+    return list.slice(0, 80);
+  }, [assets, draftSet, poolQuery, current?.year]);
 
-  function toggleDraft(asset: FlatAsset) {
+  function removeFromGroup(asset: FlatAsset) {
     const key = asset.key;
-    if (!key || !asset.path) return;
+    if (!key) return;
+    setBlockedPaths((bp) => new Set(bp).add(asset.path));
+    setBlockedAssetIds((ba) => new Set(ba).add(asset.asset_id));
     setDraftKeys((prev) => {
-      if (prev.includes(key)) {
-        setBlockedPaths((bp) => new Set(bp).add(asset.path));
-        setBlockedAssetIds((ba) => new Set(ba).add(asset.asset_id));
-        const next = prev.filter((k) => k !== key);
-        setPrimaryKey((p) => (p === key ? next[0] || null : p));
-        return next;
-      }
-      setBlockedPaths((bp) => {
-        if (!bp.has(asset.path)) return bp;
-        const next = new Set(bp);
-        next.delete(asset.path);
-        return next;
-      });
-      setBlockedAssetIds((ba) => {
-        if (!ba.has(asset.asset_id)) return ba;
-        const next = new Set(ba);
-        next.delete(asset.asset_id);
-        return next;
-      });
-      return [...prev, key];
+      const next = prev.filter((k) => k !== key);
+      setPrimaryKey((p) => (p === key ? next[0] || null : p));
+      return next;
     });
+  }
+
+  function addToGroup(asset: FlatAsset) {
+    const key = asset.key;
+    if (!key || draftSet.has(key)) return;
+    setBlockedPaths((bp) => {
+      if (!bp.has(asset.path)) return bp;
+      const next = new Set(bp);
+      next.delete(asset.path);
+      return next;
+    });
+    setBlockedAssetIds((ba) => {
+      if (!ba.has(asset.asset_id)) return ba;
+      const next = new Set(ba);
+      next.delete(asset.asset_id);
+      return next;
+    });
+    setDraftKeys((prev) => [...prev, key]);
+    if (!primaryKey) setPrimaryKey(key);
   }
 
   function go(delta: number) {
     if (!queue.length) return;
-    setIndex((i) => {
-      const n = i + delta;
-      if (n < 0) return 0;
-      if (n >= queue.length) return queue.length - 1;
-      return n;
-    });
+    setIndex((i) => Math.max(0, Math.min(queue.length - 1, i + delta)));
   }
 
   function skip() {
@@ -325,15 +240,13 @@ export function GroupBoard() {
     setDoneIds((prev) => new Set(prev).add(current.work_id));
   }
 
-  async function confirmGroup() {
-    if (!draftKeys.length || !primaryKey) {
-      setStatus("Mindestens ein Medium + Primary.");
+  async function saveGroup() {
+    if (!draftKeys.length) {
+      setStatus("Gruppe ist leer — mindestens ein Medium.");
       return;
     }
-    if (!year.trim()) {
-      setStatus("Jahr setzen (YYYY oder XXXX).");
-      return;
-    }
+    const primary = primaryKey && draftSet.has(primaryKey) ? primaryKey : draftKeys[0];
+    const y = (year || current?.year || "XXXX").trim() || "XXXX";
     setBusy(true);
     setStatus(null);
     try {
@@ -342,17 +255,14 @@ export function GroupBoard() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           keys: draftKeys,
-          primary_key: primaryKey,
-          year: year.trim(),
-          title: title.trim() || undefined,
+          primary_key: primary,
+          year: y,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      if (current) {
-        setDoneIds((prev) => new Set(prev).add(current.work_id));
-      }
-      setStatus(`Übernommen → ${data.work_id}`);
+      if (current) setDoneIds((prev) => new Set(prev).add(current.work_id));
+      setStatus(`Gespeichert → ${data.work_id}`);
       await reload();
     } catch (err) {
       setStatus(err instanceof Error ? err.message : String(err));
@@ -361,13 +271,18 @@ export function GroupBoard() {
     }
   }
 
+  const emptyHint =
+    queueFilter === "multi"
+      ? "Keine Mehrfach-Gruppen — Filter auf „alle Werke“ stellen."
+      : "Warteschlange leer.";
+
   return (
     <div className="group-page">
       <header className="group-header">
         <div>
           <h1 className="group-title">Gruppieren</h1>
           <p className="group-sub">
-            Bestehende Pipeline-Gruppe prüfen · falsch Zugeordnete rausnehmen · ggf. dazunehmen
+            Links: aktuelle Gruppe (✕ raus, Klick = Hauptbild). Rechts: Pool (Klick = dazu).
           </p>
         </div>
         <div className="group-header-actions">
@@ -395,11 +310,11 @@ export function GroupBoard() {
 
       <div className="group-nav">
         <button type="button" className="ghost" onClick={() => go(-1)} disabled={!queue.length || safeIndex <= 0}>
-          ← Zurück
+          ←
         </button>
         <span className="count">
           {queue.length ? `${safeIndex + 1} / ${queue.length}` : loading ? "…" : "0"}
-          {current ? ` · ${current.work_id} · ${current.members.length} Medien` : ""}
+          {current ? ` · ${current.work_id}` : ""}
         </span>
         <button
           type="button"
@@ -407,157 +322,119 @@ export function GroupBoard() {
           onClick={() => go(1)}
           disabled={!queue.length || safeIndex >= queue.length - 1}
         >
-          Weiter →
+          →
         </button>
-        <button type="button" className="ghost" onClick={skip} disabled={!current}>
+        <button type="button" className="ghost" onClick={skip} disabled={!current || busy}>
           Überspringen
+        </button>
+        <label className="group-year-inline">
+          Jahr
+          <input
+            value={year}
+            onChange={(e) => setYear(e.target.value)}
+            placeholder="YYYY"
+            size={6}
+          />
+        </label>
+        <button type="button" onClick={() => void saveGroup()} disabled={!current || busy || !draftKeys.length}>
+          {busy ? "…" : "Speichern"}
         </button>
       </div>
 
-      {!current && !loading ? <p className="empty">{emptyHint}</p> : null}
       {loading ? <p className="empty">Lade Katalog…</p> : null}
+      {!current && !loading ? <p className="empty">{emptyHint}</p> : null}
 
       {current ? (
-        <div className="group-review">
-          <section className="group-hero" aria-label="Primary">
-            {primaryAsset ? (
-              <div className="group-hero-media">
-                <Thumb asset={primaryAsset} eagerVideo />
-              </div>
-            ) : (
-              <div className="group-hero-media placeholder">kein Medium</div>
-            )}
-            <div className="group-form">
-              <p className="group-drop-hint" style={{ marginTop: 0 }}>
-                Gruppe <code>{current.work_id}</code> — {inGroup.length} dabei
-                {outGroup.length ? `, ${outGroup.length} rausgenommen` : ""}
-              </p>
-              {dupeCount > 0 ? (
-                <p className="group-error">
-                  {dupeCount} Medien teilen Dateipfade mit anderen Werken — oft Ursache für
-                  „identische“ Vorschaubilder. Rausnehmen gilt auch in der nächsten Gruppe.
-                </p>
+        <div className="group-split">
+          <section className="group-pane" aria-label="Aktuelle Gruppe">
+            <div className="group-pane-head">
+              <h2>
+                Diese Gruppe <span className="count">{groupAssets.length}</span>
+              </h2>
+              {primaryAsset ? (
+                <span className="group-pane-note">Hauptbild: {fileLabel(primaryAsset)}</span>
               ) : null}
-              <label>
-                Jahr
-                <input
-                  value={year}
-                  onChange={(e) => setYear(e.target.value)}
-                  placeholder="2023 oder XXXX"
-                />
-              </label>
-              <label>
-                Titel (optional)
-                <input value={title} onChange={(e) => setTitle(e.target.value)} />
-              </label>
-              <div className="group-form-actions">
-                <button type="button" className="ghost" onClick={skip} disabled={busy}>
-                  Überspringen
-                </button>
-                <button type="button" onClick={() => void confirmGroup()} disabled={busy || !draftKeys.length}>
-                  {busy ? "…" : "Gruppe übernehmen"}
-                </button>
-              </div>
             </div>
-          </section>
-
-          <section className="group-suggestions" aria-label="Gruppenmitglieder">
-            <h2>
-              In der Gruppe <span className="count">{inGroup.length}</span>
-            </h2>
-            <p className="group-drop-hint">
-              Bestehende Zuordnung. Falsch → „Rausnehmen“. Dateiname hilft bei ähnlichen Previews.
-            </p>
-            <div className="group-suggest-grid">
-              {inGroup.map((asset) => (
-                <MemberCard
-                  key={asset.key}
-                  asset={asset}
-                  on
-                  isPri={primaryKey === asset.key}
-                  sharedWarn={pathDupes.has(asset.path)}
-                  onToggle={() => toggleDraft(asset)}
-                  onPrimary={() => setPrimaryKey(asset.key)}
-                />
-              ))}
-            </div>
-
-            {outGroup.length ? (
-              <>
-                <h2>
-                  Rausgenommen <span className="count">{outGroup.length}</span>
-                </h2>
-                <p className="group-drop-hint">
-                  Bleiben eigene Dateien/Werke. „Wieder dabei“ macht die Zuordnung rückgängig.
-                </p>
-                <div className="group-suggest-grid">
-                  {outGroup.map((asset) => (
-                    <MemberCard
+            {groupAssets.length === 0 ? (
+              <p className="empty">Leer — rechts aus dem Pool dazunehmen.</p>
+            ) : (
+              <div className="group-tile-grid">
+                {groupAssets.map((asset) => {
+                  const isPri = primaryKey === asset.key;
+                  const shared = pathDupes.has(asset.path);
+                  return (
+                    <div
                       key={asset.key}
-                      asset={asset}
-                      on={false}
-                      isPri={false}
-                      sharedWarn={pathDupes.has(asset.path)}
-                      onToggle={() => toggleDraft(asset)}
-                      onPrimary={() => {
-                        toggleDraft(asset);
-                        setPrimaryKey(asset.key);
-                      }}
-                    />
-                  ))}
-                </div>
-              </>
-            ) : null}
-
-            <div className="group-add">
-              <h3>Dazu nehmen</h3>
-              <input
-                type="search"
-                value={addQuery}
-                onChange={(e) => setAddQuery(e.target.value)}
-                placeholder="Suche andere ID / Datei (mind. 2 Zeichen)…"
-                autoComplete="off"
-              />
-              {addHits.length ? (
-                <div className="group-dense-grid group-add-hits">
-                  {addHits.map((asset) => (
-                    <button
-                      key={asset.key}
-                      type="button"
-                      className="group-card"
-                      onClick={() => toggleDraft(asset)}
-                      title={`${asset.work_id}\n${asset.path}`}
+                      className={`group-tile${isPri ? " is-primary" : ""}`}
                     >
-                      <div className="group-card-thumb">
+                      <button
+                        type="button"
+                        className="group-tile-media"
+                        onClick={() => setPrimaryKey(asset.key)}
+                        title="Als Hauptbild"
+                      >
                         <Thumb asset={asset} />
                         {asset.kind === "video" ? <span className="group-badge">Video</span> : null}
+                        {isPri ? <span className="group-badge group-badge-pri">Haupt</span> : null}
+                        {shared ? <span className="group-badge group-badge-warn">Duplikat</span> : null}
+                      </button>
+                      <button
+                        type="button"
+                        className="group-tile-remove"
+                        onClick={() => removeFromGroup(asset)}
+                        title="Rausnehmen"
+                        aria-label={`${fileLabel(asset)} rausnehmen`}
+                      >
+                        ✕
+                      </button>
+                      <div className="group-tile-cap" title={asset.path}>
+                        {fileLabel(asset)}
                       </div>
-                      <div className="group-card-meta">
-                        <span className="group-card-id">{asset.work_id}</span>
-                        <span className="group-card-year">{fileLabel(asset)}</span>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              ) : null}
-            </div>
-
-            {extraDraft.length ? (
-              <div className="group-extra">
-                <h3>Zusätzlich in der Gruppe</h3>
-                <div className="group-suggest-grid">
-                  {extraDraft.map((asset) => (
-                    <MemberCard
-                      key={asset.key}
-                      asset={asset}
-                      on
-                      isPri={primaryKey === asset.key}
-                      onToggle={() => toggleDraft(asset)}
-                      onPrimary={() => setPrimaryKey(asset.key)}
-                    />
-                  ))}
-                </div>
+                    </div>
+                  );
+                })}
               </div>
+            )}
+          </section>
+
+          <section className="group-pane group-pane-pool" aria-label="Gesamtpool">
+            <div className="group-pane-head">
+              <h2>
+                Pool <span className="count">{poolAssets.length}{poolQuery ? "" : "+"}</span>
+              </h2>
+            </div>
+            <input
+              type="search"
+              className="group-pool-search"
+              value={poolQuery}
+              onChange={(e) => setPoolQuery(e.target.value)}
+              placeholder="Suchen (ID, Datei, Jahr) — Klick = dazu"
+              autoComplete="off"
+              autoFocus
+            />
+            <div className="group-tile-grid group-tile-grid-pool">
+              {poolAssets.map((asset) => (
+                <button
+                  key={asset.key}
+                  type="button"
+                  className="group-tile group-tile-add"
+                  onClick={() => addToGroup(asset)}
+                  title={`Dazu: ${asset.work_id}\n${asset.path}`}
+                >
+                  <div className="group-tile-media">
+                    <Thumb asset={asset} />
+                    {asset.kind === "video" ? <span className="group-badge">Video</span> : null}
+                    <span className="group-badge group-badge-add">+</span>
+                  </div>
+                  <div className="group-tile-cap">
+                    <span>{asset.work_id}</span>
+                    <span>{fileLabel(asset)}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+            {!poolAssets.length ? (
+              <p className="empty">Keine Treffer im Pool.</p>
             ) : null}
           </section>
         </div>
