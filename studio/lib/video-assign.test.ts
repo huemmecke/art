@@ -1,35 +1,21 @@
 import assert from "node:assert/strict";
-import { buildImageGroups } from "./video-assign";
-import type { Work } from "./types";
+import { buildImageGroupsFromNames, filenameGroupKey } from "./video-assign";
 
-const works: Work[] = [
-  {
-    work_id: "MH-2021-AAAA1111",
-    creation_year: { value: 2021 },
-    members: {
-      stills: [
-        { asset_id: "MH-2021-AAAA1111", path: "work/ready/MH-2021-AAAA1111.jpg", legacy_name: "IMG_1.jpg" },
-        { asset_id: "MH-2021-AAAA1111__v1", path: "work/ready/MH-2021-AAAA1111__v1.jpg", legacy_name: "IMG_2.jpg" },
-      ],
-      framed: [],
-      videos: [
-        { asset_id: "MH-2021-AAAA1111", path: "work/ready/MH-2021-AAAA1111.mp4", legacy_name: "clip.mp4", role: "video" },
-      ],
-    },
-  },
-  {
-    work_id: "MH-TEMP-video",
-    members: {
-      stills: [],
-      framed: [],
-      videos: [{ asset_id: "MH-TEMP-video", path: "work/ready/clip2.mp4", legacy_name: "clip2.mp4", role: "video" }],
-    },
-  },
-];
+assert.equal(filenameGroupKey("IMG_0614.jpg"), "IMG_0614");
+assert.equal(filenameGroupKey("IMG_0614 (2).jpg"), "IMG_0614");
+assert.equal(filenameGroupKey("IMG_0614__v2.jpg"), "IMG_0614");
+assert.equal(filenameGroupKey("IMG_0615.jpg"), "IMG_0615");
+assert.notEqual(filenameGroupKey("IMG_0614.jpg"), filenameGroupKey("IMG_0615.jpg"));
 
-const groups = buildImageGroups(works);
-assert.equal(groups.length, 1);
-assert.equal(groups[0].work_id, "MH-2021-AAAA1111");
-assert.equal(groups[0].stills.length, 2);
-assert.ok(groups[0].stills.every((s) => !s.path.endsWith(".mp4")));
+const groups = buildImageGroupsFromNames([
+  "IMG_0614.jpg",
+  "IMG_0614 (2).jpg",
+  "IMG_0999.jpg",
+  "MH_print_fall01.jpg",
+]);
+assert.equal(groups.length, 3);
+const cam = groups.find((g) => g.work_id === "IMG_0614");
+assert.ok(cam);
+assert.equal(cam!.stills.length, 2);
+assert.ok(cam!.stills.every((s) => s.legacy_name.startsWith("IMG_0614")));
 console.log("video-assign.test.ts ok");

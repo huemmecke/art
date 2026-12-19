@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { resolveDataRoot } from "@/lib/paths";
 import { isVideoPath, resolveAssetThumb, resolvePreviewThumb } from "@/lib/preview-media";
 import { resolveMediaFile } from "@/lib/resolve-media";
-import { videoSourceDir } from "@/lib/video-assign";
+import { imageSourceDir, videoSourceDir } from "@/lib/video-assign";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -88,18 +88,20 @@ export async function GET(req: Request) {
 
   // Original-Videos vom Desktop (video_mp4) für die Zuweisungs-UI
   if (path.isAbsolute(rel)) {
-    const src = videoSourceDir();
     const abs = path.resolve(rel);
+    const allowed = [videoSourceDir(), imageSourceDir()].filter(Boolean) as string[];
+    const okRoot = allowed.some((src) => abs.startsWith(path.resolve(src) + path.sep));
     if (
-      src &&
-      abs.startsWith(path.resolve(src) + path.sep) &&
+      okRoot &&
       fs.existsSync(abs) &&
       fs.statSync(abs).isFile()
     ) {
       const ext = path.extname(abs).toLowerCase();
       const type = MIME[ext] || "application/octet-stream";
       const size = fs.statSync(abs).size;
-      if (wantThumb) return new NextResponse(null, { status: 204 });
+      if (wantThumb && /\.(mov|mp4|m4v)$/i.test(abs)) {
+        return new NextResponse(null, { status: 204 });
+      }
       return streamFile(abs, type, size, parseRange(req.headers.get("range"), size), "private, max-age=60");
     }
     return NextResponse.json({ error: "bad path" }, { status: 400 });

@@ -48,13 +48,9 @@ function nowIso(): string {
   return new Date().toISOString().replace(/\.\d{3}Z$/, "+00:00");
 }
 
-export function videoSourceDir(): string | null {
-  const env = process.env.CATALOG_VIDEO_SOURCE || process.env.VIDEO_MP4_DIR;
-  const candidates = [
-    env,
-    "/Users/martinhuemmecke/Desktop/art/video_mp4",
-  ].filter(Boolean) as string[];
+function existingDir(candidates: Array<string | undefined>): string | null {
   for (const c of candidates) {
+    if (!c) continue;
     try {
       if (fs.existsSync(c) && fs.statSync(c).isDirectory()) return c;
     } catch {
@@ -62,6 +58,35 @@ export function videoSourceDir(): string | null {
     }
   }
   return null;
+}
+
+export function videoSourceDir(): string | null {
+  return existingDir([
+    process.env.CATALOG_VIDEO_SOURCE,
+    process.env.VIDEO_MP4_DIR,
+    "/Users/martinhuemmecke/Desktop/art/video_mp4",
+  ]);
+}
+
+export function imageSourceDir(): string | null {
+  return existingDir([
+    process.env.CATALOG_IMAGE_SOURCE,
+    process.env.BILDER_JPG_DIR,
+    "/Users/martinhuemmecke/Desktop/art/bilder_jpg",
+  ]);
+}
+
+const IMAGE_RE = /\.(jpe?g|png|webp|heic|heif|tif{1,2})$/i;
+const VARIANT_RE = /^(.+?)(?:\s*\((\d+)\)|__(v?\d+))$/i;
+
+/** Dateiname-Gruppe: IMG_0614 + Varianten gehören zusammen, IMG_0615 nicht. */
+export function filenameGroupKey(fileName: string): string {
+  const stem = fileName.replace(/\.[^.]+$/, "").trim();
+  const framed = stem.toLowerCase().endsWith("_framed");
+  let base = framed ? stem.slice(0, -"_framed".length) : stem;
+  const m = VARIANT_RE.exec(base);
+  if (m?.[1]) base = m[1].trim();
+  return base || stem;
 }
 
 function assignmentPath(root: string): string {
@@ -122,26 +147,76 @@ function catalogVideoIndex(works: Work[]): Map<string, { work: Work; member: Med
   return map;
 }
 
-export function buildImageGroups(works: Work[]): ImageGroup[] {
-  const groups: ImageGroup[] = [];
+type StillRef = {
+  legacy_name: string;
+  path: string;
+  asset_id: string;
+  work_id: string;
+  year: string;
+  title: string;
+};
+
+function catalogStillIndex(works: Work[]): Map<string, StillRef> {
+  const map = new Map<string, StillRef>();
   for (const work of works) {
     const wid = work.work_id || "";
-    if (!wid) continue;
-    const stills = [...(work.members?.stills || []), ...(work.members?.framed || [])]
-      .filter((m) => m.path && m.asset_id && !VIDEO_RE.test(m.path))
-      .map((m) => ({
-        key: `${wid}::${m.asset_id}::${m.path}`,
-        asset_id: m.asset_id,
+    const year = work.creation_year?.value != null ? String(work.creation_year.value) : "";
+    const title = work.catalog?.title || "";
+    for (const m of [...(work.members?.stills || []), ...(work.members?.framed || [])]) {
+      if (!m.path || VIDEO_RE.test(m.path)) continue;
+      const legacy = m.legacy_name || path.basename(m.path);
+      const ref: StillRef = {
+        legacy_name: legacy,
         path: m.path,
-        legacy_name: m.legacy_name || path.basename(m.path),
-      }));
-    if (!stills.length) continue;
-    groups.push({
-      work_id: wid,
-      year: work.creation_year?.value != null ? String(work.creation_year.value) : "",
-      title: work.catalog?.title || "",
-      stills,
+        asset_id: m.asset_id || legacy,
+        work_id: wid,
+        year,
+        title,
+      };
+      map.set(legacy.toLowerCase(), ref);
+      map.set(path.basename(m.path).toLowerCase(), ref);
+    }
+  }
+  return map;
+}
+
+function listDirImages(dir: string): string[] {
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((n) => n && !n.startsWith(".") && IMAGE_RE.test(n))
+    .sort((a, b) => a.localeCompare(b, "en"));
+}
+
+/** Gruppen aus Original-Dateinamen (bilder_jpg), nicht aus vermischten Katalog-Werken. */
+export function buildImageGroupsFromNames(
+  names: string[],
+  lookup: Map<string, StillRef> = new Map()
+): ImageGroup[] {
+  const buckets = new Map<string, ImageGroup>();
+  for (const name of names) {
+    const key = filenameGroupKey(name);
+    const hit = lookup.get(name.toLowerCase());
+    let g = buckets.get(key);
+    if (!g) {
+      g = {
+        work_id: key,
+        year: hit?.year || "",
+        title: hit?.title || key,
+        stills: [],
+      };
+      buckets.set(key, g);
+    }
+    g.stills.push({
+      key: `${key}::${name}`,
+      asset_id: hit?.asset_id || name,
+      path: hit?.path || name,
+      legacy_name: name,
     });
+  }
+  const groups = [...buckets.values()];
+  for (const g of groups) {
+    g.stills.sort((a, b) => a.legacy_name.localeCompare(b.legacy_name, "en"));
   }
   groups.sort((a, b) => {
     const d = b.stills.length - a.stills.length;
@@ -151,13 +226,34 @@ export function buildImageGroups(works: Work[]): ImageGroup[] {
   return groups;
 }
 
+export function buildImageGroups(works: Work[]): ImageGroup[] {
+  const lookup = catalogStillIndex(works);
+  const names = [...new Set([...lookup.values()].map((s) => s.legacy_name))];
+  return buildImageGroupsFromNames(names, lookup);
+}
+
 export function loadVideoBoard(): VideoBoard {
   const root = resolveDataRoot();
   const { catalog } = loadCatalog();
   const works = catalog.works || [];
   const assigns = loadAssignments(root);
   const source = videoSourceDir();
+  const images = imageSourceDir();
   const byLegacy = catalogVideoIndex(works);
+  const stillLookup = catalogStillIndex(works);
+  const imageNames = images
+    ? listDirImages(images)
+    : [...new Set([...stillLookup.values()].map((s) => s.legacy_name))];
+  const groups = buildImageGroupsFromNames(imageNames, stillLookup);
+  if (images) {
+    for (const g of groups) {
+      for (const s of g.stills) {
+        if (!s.path.includes("/") && !s.path.includes("\\")) {
+          s.path = path.join(images, s.legacy_name);
+        }
+      }
+    }
+  }
 
   const names = new Set<string>();
   if (source) {
@@ -212,7 +308,7 @@ export function loadVideoBoard(): VideoBoard {
   return {
     data_root: root,
     video_source: source,
-    groups: buildImageGroups(works),
+    groups,
     videos: open,
     assigned_count: videos.length - open.length,
     open_count: open.length,
@@ -254,6 +350,37 @@ export type AssignResult = {
   assigned: Array<{ original_name: string; asset_id: string; path: string }>;
 };
 
+function resolveWorkForGroup(works: Work[], groupId: string, root: string): Work | null {
+  const direct = works.find((w) => w.work_id === groupId);
+  if (direct) return direct;
+  const images = imageSourceDir();
+  const names = images
+    ? listDirImages(images).filter((n) => filenameGroupKey(n) === groupId)
+    : [];
+  const lookup = catalogStillIndex(works);
+  const votes = new Map<string, number>();
+  const consider = names.length
+    ? names
+    : [...lookup.values()]
+        .filter((s) => filenameGroupKey(s.legacy_name) === groupId)
+        .map((s) => s.legacy_name);
+  for (const name of consider) {
+    const hit = lookup.get(name.toLowerCase());
+    if (!hit?.work_id) continue;
+    votes.set(hit.work_id, (votes.get(hit.work_id) || 0) + 1);
+  }
+  let best: string | null = null;
+  let bestN = 0;
+  for (const [wid, n] of votes) {
+    if (n > bestN) {
+      best = wid;
+      bestN = n;
+    }
+  }
+  void root;
+  return best ? works.find((w) => w.work_id === best) || null : null;
+}
+
 function resolveVideoAbs(
   root: string,
   originalName: string,
@@ -283,8 +410,8 @@ export function assignVideosToGroup(req: AssignRequest): AssignResult {
   const root = resolveDataRoot();
   const { catalog, path: catalogPath } = loadCatalog();
   const works = [...(catalog.works || [])];
-  const work = works.find((w) => w.work_id === req.work_id);
-  if (!work) throw new Error(`Werk nicht gefunden: ${req.work_id}`);
+  const work = resolveWorkForGroup(works, req.work_id, root);
+  if (!work) throw new Error(`Bildgruppe nicht gefunden: ${req.work_id}`);
   const hasImage =
     (work.members?.stills || []).length + (work.members?.framed || []).length > 0;
   if (!hasImage) throw new Error("Zielgruppe hat keine Bilder");

@@ -49,7 +49,11 @@ function StillThumb({ still }: { still: Still }) {
       loading="lazy"
       decoding="async"
       alt=""
-      src={mediaUrl(still.path, { thumb: true, assetId: still.asset_id })}
+      src={
+        still.path.startsWith("/")
+          ? mediaUrl(still.path)
+          : mediaUrl(still.path, { thumb: true, assetId: still.asset_id })
+      }
       onError={() => setBroken(true)}
     />
   );
@@ -205,7 +209,9 @@ export function GroupBoard() {
         </button>
         <span className="count">
           {groups.length ? `${safeIndex + 1} / ${groups.length}` : loading ? "…" : "0"}
-          {current ? ` · ${current.work_id} · ${current.stills.length} Bilder` : ""}
+              {current
+                ? ` · ${current.work_id} · ${current.stills.length} Bild${current.stills.length === 1 ? "" : "er"}`
+                : ""}
         </span>
         <button
           type="button"
@@ -255,6 +261,13 @@ export function GroupBoard() {
                     checked={on}
                     onChange={() => toggleSelect(video.original_name)}
                   />
+                  <span className="group-video-preview">
+                    <img
+                      loading="lazy"
+                      alt=""
+                      src={`/api/video-poster?name=${encodeURIComponent(video.original_name)}`}
+                    />
+                  </span>
                   <span className="group-video-name">{video.original_name}</span>
                 </label>
               );
@@ -281,7 +294,6 @@ export function GroupBoard() {
                   </div>
                   <div className="group-tile-cap" title={still.path}>
                     <span>{still.legacy_name}</span>
-                    <span>{still.asset_id}</span>
                   </div>
                 </div>
               ))}
