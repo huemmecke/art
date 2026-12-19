@@ -879,6 +879,22 @@ a.motif {
   padding: 0.4rem;
 }
 
+.group-pool-tabs,
+.group-pool-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.group-pool-filters label {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  font-size: var(--studio-fs-sm);
+  color: var(--studio-ink-soft);
+}
+
 .group-video-list {
   display: flex;
   flex-direction: column;

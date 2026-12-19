@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { buildImageGroupsFromNames, filenameGroupKey } from "./video-assign";
+import { buildImageGroupsFromNames, effectiveImageGroup, filenameGroupKey } from "./video-assign";
 
 assert.equal(filenameGroupKey("IMG_0614.jpg"), "IMG_0614");
 assert.equal(filenameGroupKey("IMG_0614 (2).jpg"), "IMG_0614");
@@ -18,4 +18,7 @@ const cam = groups.find((g) => g.work_id === "IMG_0614");
 assert.ok(cam);
 assert.equal(cam!.stills.length, 2);
 assert.ok(cam!.stills.every((s) => s.legacy_name.startsWith("IMG_0614")));
+assert.equal(effectiveImageGroup("IMG_0614.jpg", {}), "IMG_0614");
+assert.equal(effectiveImageGroup("IMG_0614.jpg", { "IMG_0614.jpg": null }), null);
+assert.equal(effectiveImageGroup("IMG_0614.jpg", { "IMG_0614.jpg": "IMG_0999" }), "IMG_0999");
 console.log("video-assign.test.ts ok");

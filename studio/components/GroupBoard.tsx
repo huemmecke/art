@@ -21,7 +21,15 @@ type VideoItem = {
   key: string;
   original_name: string;
   path: string;
-  abs_path: string;
+  assigned_work_id: string | null;
+};
+
+type ImageItem = {
+  key: string;
+  original_name: string;
+  path: string;
+  asset_id: string;
+  assigned_group_id: string | null;
 };
 
 type BoardResponse = {
@@ -29,18 +37,22 @@ type BoardResponse = {
   error?: string;
   groups?: ImageGroup[];
   videos?: VideoItem[];
-  open_count?: number;
-  assigned_count?: number;
+  images?: ImageItem[];
   video_source?: string | null;
 };
 
-function StillThumb({ still }: { still: Still }) {
+function mediaSrc(filePath: string, assetId?: string) {
+  if (filePath.startsWith("/")) return mediaUrl(filePath);
+  return mediaUrl(filePath, { thumb: true, assetId });
+}
+
+function StillThumb({ path, name, assetId }: { path: string; name: string; assetId?: string }) {
   const [broken, setBroken] = useState(false);
   if (broken) {
     return (
       <div className="group-video-placeholder">
         <span>?</span>
-        <small>{still.legacy_name}</small>
+        <small>{name}</small>
       </div>
     );
   }
@@ -49,32 +61,25 @@ function StillThumb({ still }: { still: Still }) {
       loading="lazy"
       decoding="async"
       alt=""
-      src={
-        still.path.startsWith("/")
-          ? mediaUrl(still.path)
-          : mediaUrl(still.path, { thumb: true, assetId: still.asset_id })
-      }
+      src={mediaSrc(path, assetId)}
       onError={() => setBroken(true)}
     />
   );
 }
 
-/**
- * Links: unzugewiesene Videos (Originalnamen), Mehrfachauswahl.
- * Rechts: Bildgruppen — Pfeile wechseln die Gruppe.
- * Zuweisen → Video bekommt Asset-Namen der Gruppe und verschwindet links.
- */
 export function GroupBoard() {
   const [groups, setGroups] = useState<ImageGroup[]>([]);
   const [videos, setVideos] = useState<VideoItem[]>([]);
-  const [openCount, setOpenCount] = useState(0);
-  const [assignedCount, setAssignedCount] = useState(0);
+  const [images, setImages] = useState<ImageItem[]>([]);
   const [videoSource, setVideoSource] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
   const [query, setQuery] = useState("");
+  const [pool, setPool] = useState<"videos" | "images">("videos");
+  const [showOpen, setShowOpen] = useState(true);
+  const [showAssigned, setShowAssigned] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState(false);
 
@@ -87,8 +92,7 @@ export function GroupBoard() {
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       setGroups(data.groups || []);
       setVideos(data.videos || []);
-      setOpenCount(data.open_count ?? (data.videos || []).length);
-      setAssignedCount(data.assigned_count ?? 0);
+      setImages(data.images || []);
       setVideoSource(data.video_source || null);
       setSelected(new Set());
     } catch (err) {
@@ -125,9 +129,25 @@ export function GroupBoard() {
 
   const filteredVideos = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return videos;
-    return videos.filter((v) => v.original_name.toLowerCase().includes(q));
-  }, [videos, query]);
+    return videos.filter((v) => {
+      const assigned = Boolean(v.assigned_work_id);
+      if (assigned && !showAssigned) return false;
+      if (!assigned && !showOpen) return false;
+      if (q && !v.original_name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [videos, query, showAssigned, showOpen]);
+
+  const filteredImages = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return images.filter((img) => {
+      const assigned = Boolean(img.assigned_group_id);
+      if (assigned && !showAssigned) return false;
+      if (!assigned && !showOpen) return false;
+      if (q && !img.original_name.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [images, query, showAssigned, showOpen]);
 
   function toggleSelect(name: string) {
     setSelected((prev) => {
@@ -139,7 +159,11 @@ export function GroupBoard() {
   }
 
   function selectVisible() {
-    setSelected(new Set(filteredVideos.map((v) => v.original_name)));
+    if (pool === "videos") {
+      setSelected(new Set(filteredVideos.filter((v) => !v.assigned_work_id).map((v) => v.original_name)));
+    } else {
+      setSelected(new Set(filteredImages.filter((i) => !i.assigned_group_id).map((i) => i.original_name)));
+    }
   }
 
   async function assignSelected() {
@@ -147,20 +171,26 @@ export function GroupBoard() {
     setBusy(true);
     setStatus(null);
     try {
-      const res = await fetch("/api/video-assign", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          work_id: current.work_id,
-          original_names: [...selected],
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      const names = (data.assigned || [])
-        .map((a: { original_name: string; asset_id: string }) => `${a.original_name} → ${a.asset_id}`)
-        .join(", ");
-      setStatus(`Zugewiesen: ${names}`);
+      if (pool === "videos") {
+        const open = [...selected].filter((n) => !videos.find((v) => v.original_name === n)?.assigned_work_id);
+        const res = await fetch("/api/video-assign", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ work_id: current.work_id, original_names: open }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        setStatus(`${open.length} Video(s) → ${current.work_id}`);
+      } else {
+        const res = await fetch("/api/image-group", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ original_names: [...selected], group_id: current.work_id }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        setStatus(`${selected.size} Bild(er) → ${current.work_id}`);
+      }
       await reload();
     } catch (err) {
       setStatus(err instanceof Error ? err.message : String(err));
@@ -169,20 +199,39 @@ export function GroupBoard() {
     }
   }
 
+  async function removeImage(name: string) {
+    setBusy(true);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/image-group", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ original_names: [name], group_id: null }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setStatus(`${name} aus der Gruppe genommen`);
+      await reload();
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const poolCount = pool === "videos" ? filteredVideos.length : filteredImages.length;
+
   return (
     <div className="group-page">
       <header className="group-header">
         <div>
           <h1 className="group-title">Gruppieren</h1>
           <p className="group-sub">
-            Rechts: Bildgruppen. Links: Videos mit Originalnamen — auswählen und der aktiven
-            Gruppe zuweisen. Zugewiesene Videos verschwinden links.
+            Rechts die Bildgruppe. Links Videos oder Bilder wählen und zuweisen. Haken rechts nimmt
+            ein Bild aus der Gruppe.
           </p>
         </div>
         <div className="group-header-actions">
-          <span className="count">
-            Videos offen {openCount} · zugewiesen {assignedCount}
-          </span>
           <button type="button" className="ghost" onClick={() => void reload()} disabled={loading}>
             Neu laden
           </button>
@@ -209,9 +258,7 @@ export function GroupBoard() {
         </button>
         <span className="count">
           {groups.length ? `${safeIndex + 1} / ${groups.length}` : loading ? "…" : "0"}
-              {current
-                ? ` · ${current.work_id} · ${current.stills.length} Bild${current.stills.length === 1 ? "" : "er"}`
-                : ""}
+          {current ? ` · ${current.work_id} · ${current.stills.length} Bilder` : ""}
         </span>
         <button
           type="button"
@@ -227,20 +274,58 @@ export function GroupBoard() {
           onClick={() => void assignSelected()}
           disabled={!current || busy || !selected.size}
         >
-          {busy ? "…" : `${selected.size || ""} Video${selected.size === 1 ? "" : "s"} zuweisen`}
+          {busy ? "…" : `${selected.size || ""} zuweisen`}
         </button>
       </div>
 
       {loading ? <p className="empty">Lade…</p> : null}
 
       <div className="group-split">
-        <section className="group-pane group-pane-pool" aria-label="Videos">
+        <section className="group-pane group-pane-pool" aria-label="Pool">
           <div className="group-pane-head">
-            <h2>
-              Videos <span className="count">{filteredVideos.length}</span>
-            </h2>
-            <button type="button" className="ghost" onClick={selectVisible} disabled={!filteredVideos.length}>
-              Sichtbare wählen
+            <div className="group-pool-tabs">
+              <button
+                type="button"
+                className={pool === "videos" ? undefined : "ghost"}
+                onClick={() => {
+                  setPool("videos");
+                  setSelected(new Set());
+                }}
+              >
+                Videos
+              </button>
+              <button
+                type="button"
+                className={pool === "images" ? undefined : "ghost"}
+                onClick={() => {
+                  setPool("images");
+                  setSelected(new Set());
+                }}
+              >
+                Bilder
+              </button>
+            </div>
+            <span className="count">{poolCount}</span>
+          </div>
+          <div className="group-pool-filters">
+            <label>
+              <input
+                type="checkbox"
+                checked={showOpen}
+                onChange={(e) => setShowOpen(e.target.checked)}
+              />
+              nicht zugewiesen
+            </label>
+            <label>
+              <input
+                type="checkbox"
+                checked={showAssigned}
+                onChange={(e) => setShowAssigned(e.target.checked)}
+              />
+              zugewiesen
+            </label>
+            <button type="button" className="ghost" onClick={selectVisible} disabled={!poolCount}>
+              Offene wählen
             </button>
           </div>
           <input
@@ -251,31 +336,64 @@ export function GroupBoard() {
             placeholder="Originalname suchen…"
             autoComplete="off"
           />
-          <div className="group-video-list">
-            {filteredVideos.map((video) => {
-              const on = selected.has(video.original_name);
-              return (
-                <label key={video.key} className={`group-video-row${on ? " on" : ""}`}>
-                  <input
-                    type="checkbox"
-                    checked={on}
-                    onChange={() => toggleSelect(video.original_name)}
-                  />
-                  <span className="group-video-preview">
-                    <img
-                      loading="lazy"
-                      alt=""
-                      src={`/api/video-poster?name=${encodeURIComponent(video.original_name)}`}
+
+          {pool === "videos" ? (
+            <div className="group-video-list">
+              {filteredVideos.map((video) => {
+                const on = selected.has(video.original_name);
+                const assigned = Boolean(video.assigned_work_id);
+                return (
+                  <label key={video.key} className={`group-video-row${on ? " on" : ""}`}>
+                    <input
+                      type="checkbox"
+                      checked={on}
+                      disabled={assigned}
+                      onChange={() => toggleSelect(video.original_name)}
                     />
-                  </span>
-                  <span className="group-video-name">{video.original_name}</span>
-                </label>
-              );
-            })}
-          </div>
-          {!loading && !filteredVideos.length ? (
-            <p className="empty">Keine offenen Videos.</p>
-          ) : null}
+                    <span className="group-video-preview">
+                      <img
+                        loading="lazy"
+                        alt=""
+                        src={`/api/video-poster?name=${encodeURIComponent(video.original_name)}`}
+                      />
+                    </span>
+                    <span className="group-video-name">
+                      {video.original_name}
+                      {assigned ? ` · ${video.assigned_work_id}` : ""}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="group-tile-grid group-tile-grid-pool">
+              {filteredImages.map((img) => {
+                const on = selected.has(img.original_name);
+                const assigned = Boolean(img.assigned_group_id);
+                return (
+                  <button
+                    key={img.key}
+                    type="button"
+                    className={`group-tile group-tile-add${on ? " is-primary" : ""}${assigned ? " is-assigned" : ""}`}
+                    onClick={() => {
+                      if (!assigned) toggleSelect(img.original_name);
+                    }}
+                    disabled={assigned}
+                    title={img.original_name}
+                  >
+                    <div className="group-tile-media">
+                      <StillThumb path={img.path} name={img.original_name} assetId={img.asset_id} />
+                    </div>
+                    <div className="group-tile-cap">
+                      <span>{img.original_name}</span>
+                      {assigned ? <span>{img.assigned_group_id}</span> : null}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {!loading && !poolCount ? <p className="empty">Keine Treffer für diesen Filter.</p> : null}
         </section>
 
         <section className="group-pane" aria-label="Bildgruppe">
@@ -290,8 +408,17 @@ export function GroupBoard() {
               {current.stills.map((still) => (
                 <div key={still.key} className="group-tile">
                   <div className="group-tile-media">
-                    <StillThumb still={still} />
+                    <StillThumb path={still.path} name={still.legacy_name} assetId={still.asset_id} />
                   </div>
+                  <label className="group-tile-check">
+                    <input
+                      type="checkbox"
+                      checked
+                      disabled={busy}
+                      onChange={() => void removeImage(still.legacy_name)}
+                    />
+                    dabei
+                  </label>
                   <div className="group-tile-cap" title={still.path}>
                     <span>{still.legacy_name}</span>
                   </div>

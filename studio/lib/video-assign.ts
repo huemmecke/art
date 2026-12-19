@@ -27,13 +27,29 @@ export type ImageGroup = {
   }>;
 };
 
+export type ImageItem = {
+  key: string;
+  original_name: string;
+  path: string;
+  asset_id: string;
+  assigned_group_id: string | null;
+};
+
 export type VideoBoard = {
   data_root: string;
   video_source: string | null;
+  image_source: string | null;
   groups: ImageGroup[];
   videos: VideoItem[];
+  images: ImageItem[];
   assigned_count: number;
   open_count: number;
+};
+
+type ImageMembershipFile = {
+  updated_at?: string;
+  /** original_name → group id, or null if taken out of every group */
+  membership: Record<string, string | null>;
 };
 
 type AssignmentFile = {
@@ -109,6 +125,41 @@ function saveAssignments(root: string, data: AssignmentFile): void {
   fs.mkdirSync(path.dirname(p), { recursive: true });
   const next = { ...data, updated_at: nowIso() };
   fs.writeFileSync(p, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+}
+
+function imageMembershipPath(root: string): string {
+  return path.join(root, "studio", "image-groups.json");
+}
+
+export function loadImageMembership(root: string): ImageMembershipFile {
+  const p = imageMembershipPath(root);
+  if (!fs.existsSync(p)) return { membership: {} };
+  try {
+    const raw = JSON.parse(fs.readFileSync(p, "utf8")) as ImageMembershipFile;
+    return { membership: raw.membership || {}, updated_at: raw.updated_at };
+  } catch {
+    return { membership: {} };
+  }
+}
+
+function saveImageMembership(root: string, data: ImageMembershipFile): void {
+  const p = imageMembershipPath(root);
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(
+    p,
+    `${JSON.stringify({ ...data, updated_at: nowIso() }, null, 2)}\n`,
+    "utf8"
+  );
+}
+
+export function effectiveImageGroup(
+  originalName: string,
+  membership: Record<string, string | null>
+): string | null {
+  if (Object.prototype.hasOwnProperty.call(membership, originalName)) {
+    return membership[originalName];
+  }
+  return filenameGroupKey(originalName);
 }
 
 function listDirVideos(dir: string): string[] {
@@ -244,16 +295,52 @@ export function loadVideoBoard(): VideoBoard {
   const imageNames = images
     ? listDirImages(images)
     : [...new Set([...stillLookup.values()].map((s) => s.legacy_name))];
-  const groups = buildImageGroupsFromNames(imageNames, stillLookup);
-  if (images) {
-    for (const g of groups) {
-      for (const s of g.stills) {
-        if (!s.path.includes("/") && !s.path.includes("\\")) {
-          s.path = path.join(images, s.legacy_name);
-        }
-      }
+  const membership = loadImageMembership(root).membership;
+  const imageItems: ImageItem[] = [];
+  const regroup = new Map<string, ImageGroup>();
+  for (const name of imageNames) {
+    const hit = stillLookup.get(name.toLowerCase());
+    let stillPath = hit?.path || name;
+    if (images && (!stillPath.includes("/") && !stillPath.includes("\\"))) {
+      stillPath = path.join(images, name);
+    } else if (images && !hit) {
+      stillPath = path.join(images, name);
     }
+    const groupId = effectiveImageGroup(name, membership);
+    imageItems.push({
+      key: name,
+      original_name: name,
+      path: stillPath,
+      asset_id: hit?.asset_id || name,
+      assigned_group_id: groupId,
+    });
+    if (!groupId) continue;
+    let g = regroup.get(groupId);
+    if (!g) {
+      g = {
+        work_id: groupId,
+        year: hit?.year || "",
+        title: hit?.title || groupId,
+        stills: [],
+      };
+      regroup.set(groupId, g);
+    }
+    g.stills.push({
+      key: `${groupId}::${name}`,
+      asset_id: hit?.asset_id || name,
+      path: stillPath,
+      legacy_name: name,
+    });
   }
+  const groups = [...regroup.values()];
+  for (const g of groups) {
+    g.stills.sort((a, b) => a.legacy_name.localeCompare(b.legacy_name, "en"));
+  }
+  groups.sort((a, b) => {
+    const d = b.stills.length - a.stills.length;
+    if (d) return d;
+    return a.work_id.localeCompare(b.work_id, "en");
+  });
 
   const names = new Set<string>();
   if (source) {
@@ -308,11 +395,24 @@ export function loadVideoBoard(): VideoBoard {
   return {
     data_root: root,
     video_source: source,
+    image_source: images,
     groups,
-    videos: open,
+    videos,
+    images: imageItems,
     assigned_count: videos.length - open.length,
     open_count: open.length,
   };
+}
+
+export function setImageMembership(names: string[], groupId: string | null): void {
+  const root = resolveDataRoot();
+  const data = loadImageMembership(root);
+  for (const name of names) {
+    const n = String(name || "").trim();
+    if (!n) continue;
+    data.membership[n] = groupId;
+  }
+  saveImageMembership(root, data);
 }
 
 function nextVideoAssetId(work: Work): string {
