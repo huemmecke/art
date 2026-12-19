@@ -48,7 +48,8 @@ fi
 echo
 echo "Prüfen:"
 echo "  grep PIPELINE_LAYOUT catalog/scripts/build_work_sidecars.py || grep flatten_ready catalog/scripts/build_work_sidecars.py | head"
-echo "Dann:"
-echo "  source catalog/config/local-paths.env && source catalog/.venv/bin/activate"
-echo "  bash catalog/scripts/reset_and_rerun.sh"
-echo "In der Ausgabe MUSS stehen: PIPELINE_LAYOUT=flat-ready-v1  (nach nächstem Sync mit neuem Commit)"
+echo "Dann Gruppierung:"
+echo "  source catalog/.venv/bin/activate"
+echo "  export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv"
+echo "  python catalog/scripts/regroup_inbox.py"
+echo "Fortschritt: ~/CatalogData/werkarchiv/reports/group-progress.md"
