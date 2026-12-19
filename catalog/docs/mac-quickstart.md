@@ -34,6 +34,8 @@ npm run studio
 Browser: http://127.0.0.1:8787/katalog  
 Daten: `catalog.json` + Medien unter `~/CatalogData/werkarchiv/work/ready/`
 
+Gruppieren: rechts Bildgruppen, links Videos aus `Desktop/art/video_mp4`. Zuweisungen liegen in `~/CatalogData/werkarchiv/studio/video-assignments.json` und `catalog.json`.
+
 Wenn nur Demo-Motiv erscheint: `CATALOG_DATA_ROOT` fehlt, alter Server auf :8787, oder Cursor-Cloud-Preview (kein Mac-Filesystem).
 
 ```bash
