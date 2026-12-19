@@ -76,6 +76,7 @@ export function GroupBoard() {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [index, setIndex] = useState(0);
+  const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [pool, setPool] = useState<"videos" | "images">("videos");
   const [showOpen, setShowOpen] = useState(true);
@@ -90,9 +91,14 @@ export function GroupBoard() {
       const res = await fetch("/api/video-board");
       const data = (await res.json()) as BoardResponse;
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      setGroups(data.groups || []);
+      const nextGroups = data.groups || [];
+      setGroups(nextGroups);
       setVideos(data.videos || []);
       setImages(data.images || []);
+      setActiveGroupId((prev) => {
+        if (prev && nextGroups.some((g) => g.work_id === prev)) return prev;
+        return nextGroups[0]?.work_id || null;
+      });
       setVideoSource(data.video_source || null);
       setSelected(new Set());
     } catch (err) {
@@ -106,8 +112,22 @@ export function GroupBoard() {
     void reload();
   }, [reload]);
 
-  const safeIndex = groups.length ? Math.min(index, groups.length - 1) : 0;
+  const safeIndex = (() => {
+    if (!groups.length) return 0;
+    if (activeGroupId) {
+      const found = groups.findIndex((g) => g.work_id === activeGroupId);
+      if (found >= 0) return found;
+    }
+    return Math.min(index, groups.length - 1);
+  })();
   const current = groups[safeIndex] || null;
+
+  function goTo(nextIndex: number) {
+    if (!groups.length) return;
+    const i = Math.max(0, Math.min(groups.length - 1, nextIndex));
+    setIndex(i);
+    setActiveGroupId(groups[i]?.work_id || null);
+  }
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -117,15 +137,15 @@ export function GroupBoard() {
       }
       if (e.key === "ArrowLeft") {
         e.preventDefault();
-        setIndex((i) => Math.max(0, i - 1));
+        goTo(safeIndex - 1);
       } else if (e.key === "ArrowRight") {
         e.preventDefault();
-        setIndex((i) => Math.min(Math.max(groups.length - 1, 0), i + 1));
+        goTo(safeIndex + 1);
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [groups.length]);
+  }, [groups.length, safeIndex]);
 
   const filteredVideos = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -250,7 +270,7 @@ export function GroupBoard() {
         <button
           type="button"
           className="ghost"
-          onClick={() => setIndex((i) => Math.max(0, i - 1))}
+          onClick={() => goTo(safeIndex - 1)}
           disabled={!groups.length || safeIndex <= 0}
           aria-label="Vorherige Gruppe"
         >
@@ -263,7 +283,7 @@ export function GroupBoard() {
         <button
           type="button"
           className="ghost"
-          onClick={() => setIndex((i) => Math.min(groups.length - 1, i + 1))}
+          onClick={() => goTo(safeIndex + 1)}
           disabled={!groups.length || safeIndex >= groups.length - 1}
           aria-label="Nächste Gruppe"
         >
@@ -338,30 +358,26 @@ export function GroupBoard() {
           />
 
           {pool === "videos" ? (
-            <div className="group-video-list">
+            <div className="group-video-grid">
               {filteredVideos.map((video) => {
                 const on = selected.has(video.original_name);
                 const assigned = Boolean(video.assigned_work_id);
                 return (
-                  <label key={video.key} className={`group-video-row${on ? " on" : ""}`}>
-                    <input
-                      type="checkbox"
-                      checked={on}
-                      disabled={assigned}
-                      onChange={() => toggleSelect(video.original_name)}
+                  <button
+                    key={video.key}
+                    type="button"
+                    className={`group-video-tile${on ? " on" : ""}${assigned ? " assigned" : ""}`}
+                    disabled={assigned}
+                    title={video.original_name}
+                    onClick={() => toggleSelect(video.original_name)}
+                  >
+                    <img
+                      loading="lazy"
+                      alt=""
+                      src={`/api/video-poster?name=${encodeURIComponent(video.original_name)}`}
                     />
-                    <span className="group-video-preview">
-                      <img
-                        loading="lazy"
-                        alt=""
-                        src={`/api/video-poster?name=${encodeURIComponent(video.original_name)}`}
-                      />
-                    </span>
-                    <span className="group-video-name">
-                      {video.original_name}
-                      {assigned ? ` · ${video.assigned_work_id}` : ""}
-                    </span>
-                  </label>
+                    {on ? <span className="group-video-check">✓</span> : null}
+                  </button>
                 );
               })}
             </div>
