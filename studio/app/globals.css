@@ -744,8 +744,29 @@ a.motif {
   cursor: pointer;
 }
 
-.group-tile-add:hover {
+.group-tile-add:hover:not(:disabled) {
   border-color: var(--studio-accent);
+}
+
+.group-tile-add.is-assigned,
+.group-tile-add:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.group-tile-check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.5rem 0;
+  font-size: var(--studio-fs-xs);
+  color: var(--studio-ink-soft);
+  cursor: pointer;
+}
+
+.group-tile-check input {
+  width: 1.05rem;
+  height: 1.05rem;
 }
 
 .group-tile-media {
@@ -815,6 +836,13 @@ a.motif {
   left: auto;
   right: 2.2rem;
   background: var(--studio-accent);
+}
+
+.group-badge-in {
+  left: auto;
+  right: 0.3rem;
+  top: 0.3rem;
+  background: #2d6a4f;
 }
 
 .group-badge-add {

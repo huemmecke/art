@@ -1,10 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  draftKeysForMembers,
-  pathsSharedAcrossWorks,
-} from "@/lib/group-works";
 import { mediaUrl } from "@/lib/media";
 import type { FlatAsset } from "@/lib/types";
 
@@ -22,7 +18,6 @@ function Thumb({ asset }: { asset: FlatAsset }) {
   const thumbUrl = mediaUrl(asset.path, { thumb: true, assetId: asset.asset_id });
   const [broken, setBroken] = useState(false);
   if (broken || asset.kind === "video") {
-    // Videos: Poster-Thumb versuchen, sonst Platzhalter (kein MP4 im Grid)
     if (!broken && asset.kind === "video") {
       return (
         <img
@@ -90,15 +85,15 @@ function buildWorkCards(assets: FlatAsset[]): WorkCard[] {
 }
 
 /**
- * Einfaches Gruppieren:
- * - links: aktuelle Gruppe (✕ = raus, Klick = Hauptbild)
- * - rechts: Gesamtpool (Klick = dazu)
+ * Links: alle Assets — Klick weist der aktiven Gruppe rechts zu.
+ * Rechts: aktuelle Gruppe — Haken = bleibt, Abhaken = raus.
+ * Pfeile: Gruppen durchklicken.
  */
 export function GroupBoard() {
   const [assets, setAssets] = useState<FlatAsset[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [queueFilter, setQueueFilter] = useState<"multi" | "all" | "temp" | "video">("multi");
+  const [queueFilter, setQueueFilter] = useState<"multi" | "all" | "temp" | "video">("all");
   const [index, setIndex] = useState(0);
   const [draftKeys, setDraftKeys] = useState<string[]>([]);
   const [primaryKey, setPrimaryKey] = useState<string | null>(null);
@@ -107,7 +102,6 @@ export function GroupBoard() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [doneIds, setDoneIds] = useState<Set<string>>(() => new Set());
-  const [blockedPaths, setBlockedPaths] = useState<Set<string>>(() => new Set());
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -129,7 +123,6 @@ export function GroupBoard() {
   }, [reload]);
 
   const cards = useMemo(() => buildWorkCards(assets), [assets]);
-  const pathDupes = useMemo(() => pathsSharedAcrossWorks(assets), [assets]);
 
   const queue = useMemo(() => {
     return cards.filter((c) => {
@@ -151,17 +144,33 @@ export function GroupBoard() {
       setYear("");
       return;
     }
-    const keys = draftKeysForMembers(current.members, blockedPaths);
+    const keys = current.members.map((m) => m.key);
     setDraftKeys(keys);
-    const primaryStill = current.members.find(
-      (m) => m.kind === "still" && keys.includes(m.key)
+    setPrimaryKey(
+      current.members.find((m) => m.kind === "still")?.key || keys[0] || null
     );
-    setPrimaryKey(primaryStill?.key || keys[0] || null);
     setYear(current.year || "");
     setStatus(null);
-    setPoolQuery("");
+  }, [current?.work_id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT")) {
+        return;
+      }
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        go(-1);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        go(1);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current?.work_id]);
+  }, [queue.length]);
 
   const draftSet = useMemo(() => new Set(draftKeys), [draftKeys]);
 
@@ -175,33 +184,31 @@ export function GroupBoard() {
     return draftKeys.map((k) => byKey.get(k)).filter(Boolean) as FlatAsset[];
   }, [draftKeys, byKey]);
 
-  const primaryAsset =
-    groupAssets.find((a) => a.key === primaryKey) || groupAssets[0] || null;
-
   const poolAssets = useMemo(() => {
     const q = poolQuery.trim().toLowerCase();
-    let list = assets.filter((a) => !draftSet.has(a.key));
+    let list = assets;
     if (q) {
       list = list.filter((a) =>
         [a.work_id, a.asset_id, a.path, a.year, a.title].join(" ").toLowerCase().includes(q)
       );
-    } else if (current?.year) {
-      // Ohne Suche: gleiches Jahr zuerst, dann Rest
-      const y = current.year;
-      list = [...list].sort((a, b) => {
-        const ay = a.year === y ? 0 : 1;
-        const by = b.year === y ? 0 : 1;
-        if (ay !== by) return ay - by;
-        return a.path.localeCompare(b.path, "en");
-      });
     }
-    return list.slice(0, 80);
-  }, [assets, draftSet, poolQuery, current?.year]);
+    return list;
+  }, [assets, poolQuery]);
 
-  function removeFromGroup(asset: FlatAsset) {
+  function assignToGroup(asset: FlatAsset) {
+    const key = asset.key;
+    if (!key || draftSet.has(key)) return;
+    setDraftKeys((prev) => [...prev, key]);
+    if (!primaryKey) setPrimaryKey(key);
+  }
+
+  function setChecked(asset: FlatAsset, checked: boolean) {
     const key = asset.key;
     if (!key) return;
-    setBlockedPaths((bp) => new Set(bp).add(asset.path));
+    if (checked) {
+      setDraftKeys((prev) => (prev.includes(key) ? prev : [...prev, key]));
+      return;
+    }
     setDraftKeys((prev) => {
       const next = prev.filter((k) => k !== key);
       setPrimaryKey((p) => (p === key ? next[0] || null : p));
@@ -209,27 +216,9 @@ export function GroupBoard() {
     });
   }
 
-  function addToGroup(asset: FlatAsset) {
-    const key = asset.key;
-    if (!key || draftSet.has(key)) return;
-    setBlockedPaths((bp) => {
-      if (!bp.has(asset.path)) return bp;
-      const next = new Set(bp);
-      next.delete(asset.path);
-      return next;
-    });
-    setDraftKeys((prev) => [...prev, key]);
-    if (!primaryKey) setPrimaryKey(key);
-  }
-
   function go(delta: number) {
     if (!queue.length) return;
     setIndex((i) => Math.max(0, Math.min(queue.length - 1, i + delta)));
-  }
-
-  function skip() {
-    if (!current) return;
-    setDoneIds((prev) => new Set(prev).add(current.work_id));
   }
 
   async function saveGroup() {
@@ -266,7 +255,7 @@ export function GroupBoard() {
   const emptyHint =
     queueFilter === "multi"
       ? "Keine Mehrfach-Gruppen — Filter auf „alle Werke“ stellen."
-      : "Warteschlange leer.";
+      : "Keine Gruppe.";
 
   return (
     <div className="group-page">
@@ -274,7 +263,8 @@ export function GroupBoard() {
         <div>
           <h1 className="group-title">Gruppieren</h1>
           <p className="group-sub">
-            Links: aktuelle Gruppe (✕ raus, Klick = Hauptbild). Rechts: Pool (Klick = dazu).
+            Links alle Assets — Klick weist der Gruppe rechts zu. Rechts Haken ab = raus.
+            Pfeile ← → wechseln die Gruppe.
           </p>
         </div>
         <div className="group-header-actions">
@@ -286,10 +276,10 @@ export function GroupBoard() {
             }}
             aria-label="Warteschlange"
           >
+            <option value="all">alle Gruppen</option>
             <option value="multi">Mehrfach-Gruppen</option>
             <option value="video">mit Video</option>
             <option value="temp">MH-TEMP</option>
-            <option value="all">alle Werke</option>
           </select>
           <button type="button" className="ghost" onClick={() => void reload()} disabled={loading}>
             Neu laden
@@ -301,7 +291,13 @@ export function GroupBoard() {
       {status ? <p className="group-status">{status}</p> : null}
 
       <div className="group-nav">
-        <button type="button" className="ghost" onClick={() => go(-1)} disabled={!queue.length || safeIndex <= 0}>
+        <button
+          type="button"
+          className="ghost"
+          onClick={() => go(-1)}
+          disabled={!queue.length || safeIndex <= 0}
+          aria-label="Vorherige Gruppe"
+        >
           ←
         </button>
         <span className="count">
@@ -313,11 +309,9 @@ export function GroupBoard() {
           className="ghost"
           onClick={() => go(1)}
           disabled={!queue.length || safeIndex >= queue.length - 1}
+          aria-label="Nächste Gruppe"
         >
           →
-        </button>
-        <button type="button" className="ghost" onClick={skip} disabled={!current || busy}>
-          Überspringen
         </button>
         <label className="group-year-inline">
           Jahr
@@ -338,22 +332,69 @@ export function GroupBoard() {
 
       {current ? (
         <div className="group-split">
+          <section className="group-pane group-pane-pool" aria-label="Alle Assets">
+            <div className="group-pane-head">
+              <h2>
+                Alle Assets <span className="count">{poolAssets.length}</span>
+              </h2>
+            </div>
+            <input
+              type="search"
+              className="group-pool-search"
+              value={poolQuery}
+              onChange={(e) => setPoolQuery(e.target.value)}
+              placeholder="Suchen (ID, Datei, Jahr)"
+              autoComplete="off"
+            />
+            <div className="group-tile-grid group-tile-grid-pool">
+              {poolAssets.map((asset) => {
+                const inGroup = draftSet.has(asset.key);
+                return (
+                  <button
+                    key={asset.key}
+                    type="button"
+                    className={`group-tile group-tile-add${inGroup ? " is-assigned" : ""}`}
+                    onClick={() => assignToGroup(asset)}
+                    disabled={inGroup}
+                    title={
+                      inGroup
+                        ? `Schon in der Gruppe: ${fileLabel(asset)}`
+                        : `Zur Gruppe: ${asset.work_id}\n${asset.path}`
+                    }
+                  >
+                    <div className="group-tile-media">
+                      <Thumb asset={asset} />
+                      {asset.kind === "video" ? <span className="group-badge">Video</span> : null}
+                      {inGroup ? (
+                        <span className="group-badge group-badge-in">in Gruppe</span>
+                      ) : (
+                        <span className="group-badge group-badge-add">+</span>
+                      )}
+                    </div>
+                    <div className="group-tile-cap">
+                      <span>{asset.work_id}</span>
+                      <span>{fileLabel(asset)}</span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+            {!poolAssets.length ? <p className="empty">Keine Treffer.</p> : null}
+          </section>
+
           <section className="group-pane" aria-label="Aktuelle Gruppe">
             <div className="group-pane-head">
               <h2>
-                Diese Gruppe <span className="count">{groupAssets.length}</span>
+                Gruppe {current.work_id}{" "}
+                <span className="count">{groupAssets.length}</span>
               </h2>
-              {primaryAsset ? (
-                <span className="group-pane-note">Hauptbild: {fileLabel(primaryAsset)}</span>
-              ) : null}
             </div>
             {groupAssets.length === 0 ? (
-              <p className="empty">Leer — rechts aus dem Pool dazunehmen.</p>
+              <p className="empty">Leer — links ein Asset anklicken zum Zuweisen.</p>
             ) : (
               <div className="group-tile-grid">
                 {groupAssets.map((asset) => {
                   const isPri = primaryKey === asset.key;
-                  const shared = pathDupes.has(asset.path);
                   return (
                     <div
                       key={asset.key}
@@ -368,17 +409,15 @@ export function GroupBoard() {
                         <Thumb asset={asset} />
                         {asset.kind === "video" ? <span className="group-badge">Video</span> : null}
                         {isPri ? <span className="group-badge group-badge-pri">Haupt</span> : null}
-                        {shared ? <span className="group-badge group-badge-warn">Duplikat</span> : null}
                       </button>
-                      <button
-                        type="button"
-                        className="group-tile-remove"
-                        onClick={() => removeFromGroup(asset)}
-                        title="Rausnehmen"
-                        aria-label={`${fileLabel(asset)} rausnehmen`}
-                      >
-                        ✕
-                      </button>
+                      <label className="group-tile-check">
+                        <input
+                          type="checkbox"
+                          checked
+                          onChange={(e) => setChecked(asset, e.target.checked)}
+                        />
+                        dabei
+                      </label>
                       <div className="group-tile-cap" title={asset.path}>
                         {fileLabel(asset)}
                       </div>
@@ -387,47 +426,6 @@ export function GroupBoard() {
                 })}
               </div>
             )}
-          </section>
-
-          <section className="group-pane group-pane-pool" aria-label="Gesamtpool">
-            <div className="group-pane-head">
-              <h2>
-                Pool <span className="count">{poolAssets.length}{poolQuery ? "" : "+"}</span>
-              </h2>
-            </div>
-            <input
-              type="search"
-              className="group-pool-search"
-              value={poolQuery}
-              onChange={(e) => setPoolQuery(e.target.value)}
-              placeholder="Suchen (ID, Datei, Jahr) — Klick = dazu"
-              autoComplete="off"
-              autoFocus
-            />
-            <div className="group-tile-grid group-tile-grid-pool">
-              {poolAssets.map((asset) => (
-                <button
-                  key={asset.key}
-                  type="button"
-                  className="group-tile group-tile-add"
-                  onClick={() => addToGroup(asset)}
-                  title={`Dazu: ${asset.work_id}\n${asset.path}`}
-                >
-                  <div className="group-tile-media">
-                    <Thumb asset={asset} />
-                    {asset.kind === "video" ? <span className="group-badge">Video</span> : null}
-                    <span className="group-badge group-badge-add">+</span>
-                  </div>
-                  <div className="group-tile-cap">
-                    <span>{asset.work_id}</span>
-                    <span>{fileLabel(asset)}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-            {!poolAssets.length ? (
-              <p className="empty">Keine Treffer im Pool.</p>
-            ) : null}
           </section>
         </div>
       ) : null}
