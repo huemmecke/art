@@ -7,7 +7,7 @@
 set -euo pipefail
 
 REPO_URL="${CATALOG_REPO_URL:-https://github.com/huemmecke/art.git}"
-BRANCH="${CATALOG_BRANCH:-cursor/catalog-pipeline-board-de5c}"
+BRANCH="${CATALOG_BRANCH:-cursor/studio-group-ui-de5c}"
 REF="${CATALOG_STUDIO_REF:-$BRANCH}"
 
 if [[ -d "$PWD/catalog" ]]; then
@@ -45,14 +45,19 @@ tmp="$(mktemp -d)"
 cleanup() { rm -rf "$tmp"; }
 trap cleanup EXIT
 
-# Shallow clone — nur Branch-Tip bzw. REF
-if git ls-remote --heads "$REPO_URL" "$REF" >/dev/null 2>&1; then
-  git clone --branch "$REF" --single-branch --depth 1 "$REPO_URL" "$tmp/art"
-else
-  # REF ist vermutlich ein Commit-SHA
+# Shallow clone — Branch-Name ODER Commit-SHA
+# Wichtig: `git ls-remote --heads … $REF` liefert Exit 0 auch ohne Treffer → nicht so prüfen.
+if [[ "$REF" =~ ^[0-9a-fA-F]{7,40}$ ]]; then
+  # Commit-SHA (GitHub erlaubt fetch by SHA)
   git clone --filter=blob:none --no-checkout "$REPO_URL" "$tmp/art"
   git -C "$tmp/art" fetch --depth 1 origin "$REF"
-  git -C "$tmp/art" checkout "$REF"
+  git -C "$tmp/art" checkout --detach "$REF"
+elif git ls-remote --exit-code --heads "$REPO_URL" "refs/heads/$REF" >/dev/null 2>&1; then
+  git clone --branch "$REF" --single-branch --depth 1 "$REPO_URL" "$tmp/art"
+else
+  echo "FEHLER: REF weder Commit-SHA noch Branch: $REF" >&2
+  echo "  Beispiel Branch: export CATALOG_STUDIO_REF=cursor/studio-group-ui-de5c" >&2
+  exit 1
 fi
 
 if [[ ! -f "$tmp/art/studio/package.json" ]]; then
@@ -92,6 +97,9 @@ cp -f "$tmp/art/catalog/scripts/export_album_photos.sh" "$ROOT/catalog/scripts/"
 cp -f "$tmp/art/catalog/scripts/export_art_studio_photos.sh" "$ROOT/catalog/scripts/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/scripts/export_art_hooks_photos.sh" "$ROOT/catalog/scripts/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/scripts/sync_studio_mac.sh" "$ROOT/catalog/scripts/" 2>/dev/null || true
+cp -f "$tmp/art/catalog/scripts/studio_doctor_mac.sh" "$ROOT/catalog/scripts/" 2>/dev/null || true
+cp -f "$tmp/art/catalog/scripts/repair_catalog_media_paths.py" "$ROOT/catalog/scripts/" 2>/dev/null || true
+cp -f "$tmp/art/catalog/scripts/build_web_previews.py" "$ROOT/catalog/scripts/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/Katalog-fotos-export.command" "$ROOT/catalog/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/Katalog-fotos-export-hooks.command" "$ROOT/catalog/" 2>/dev/null || true
 cp -f "$tmp/art/catalog/docs/apple-photos-export.md" "$ROOT/catalog/docs/" 2>/dev/null || true
@@ -101,13 +109,18 @@ chmod +x "$ROOT/scripts/start-studio.mjs" "$ROOT/Katalog-studio.command" \
   "$ROOT/catalog/scripts/export_album_photos.sh" \
   "$ROOT/catalog/scripts/export_art_studio_photos.sh" \
   "$ROOT/catalog/scripts/export_art_hooks_photos.sh" \
+  "$ROOT/catalog/scripts/studio_doctor_mac.sh" \
   "$ROOT/catalog/Katalog-fotos-export.command" \
   "$ROOT/catalog/Katalog-fotos-export-hooks.command" 2>/dev/null || true
 
 echo
 echo "OK: studio/, fonts/, catalog/config/ und Root-Launcher aktualisiert"
-echo "Start (sofort):"
+echo
+echo "Als Nächstes (zsh: Zeilen einzeln, ohne Kommentare):"
+echo "  bash \"$ROOT/catalog/scripts/studio_doctor_mac.sh\""
+echo "  export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv"
+echo "  lsof -nP -iTCP:8787 -sTCP:LISTEN -t | xargs kill -9 2>/dev/null || true"
 echo "  cd \"$ROOT\""
 echo "  npm run studio"
-echo "oder Doppelklick: Katalog-studio.command"
-echo "→ http://127.0.0.1:8787/katalog"
+echo "Browser NUR: http://127.0.0.1:8787/katalog"
+echo "Check: curl -s http://127.0.0.1:8787/api/info | python3 -m json.tool"

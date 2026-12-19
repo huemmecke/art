@@ -18,7 +18,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, "..");
 const studioRoot = path.join(root, "studio");
 const ensureOnly = process.argv.includes("--ensure-only");
-const branch = process.env.CATALOG_BRANCH || "cursor/catalog-pipeline-board-de5c";
+const branch = process.env.CATALOG_BRANCH || "cursor/studio-group-ui-de5c";
 const repoUrl = process.env.CATALOG_REPO_URL || "https://github.com/huemmecke/art.git";
 
 function expandHome(p) {
@@ -98,14 +98,24 @@ function ensureDemoCatalog() {
 }
 
 function resolveDataRoot() {
+  const demo =
+    process.env.STUDIO_DEMO === "1" || process.env.STUDIO_DEMO === "true";
+  if (demo) return ensureDemoCatalog();
+
   if (process.env.CATALOG_DATA_ROOT) {
     return expandHome(process.env.CATALOG_DATA_ROOT);
   }
   const mac = path.join(os.homedir(), "CatalogData", "werkarchiv");
   if (fs.existsSync(path.join(mac, "catalog.json"))) return mac;
   if (fs.existsSync(mac)) return mac;
-  // Demo / Cloud / Claude web app: fixtures
-  return ensureDemoCatalog();
+
+  // No silent fixtures: empty CatalogData path so UI shows missing catalog,
+  // unless the operator explicitly asked for DEMO.
+  log(
+    "WARN: ~/CatalogData/werkarchiv fehlt — starte mit diesem Pfad (leer). " +
+      "Für Demo: STUDIO_DEMO=1 npm run studio"
+  );
+  return mac;
 }
 
 function ensureDeps() {

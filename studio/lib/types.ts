@@ -73,6 +73,18 @@ export type CatalogFile = {
   works?: Work[];
 };
 
+export type FlatAsset = {
+  key: string;
+  work_id: string;
+  asset_id: string;
+  path: string;
+  role: string;
+  kind: "still" | "video" | "framed";
+  year: string;
+  title: string;
+  member_count: number;
+};
+
 export type WorkPatch = {
   work_id: string;
   title?: string;

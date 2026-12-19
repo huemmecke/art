@@ -6,14 +6,27 @@ Projektroot (iCloud, oft **kein** `.git`):
 /Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv
 ```
 
-**zsh:** Keine Paste-Kommentare mit `1)` / `2)` — sonst `parse error near ')'`. Nur nackte Befehle.
+**zsh:** Nur nackte Befehle pasten — keine `#`-Kommentare und keine `1)` / `2)`-Nummerierung (sonst `cd: too many arguments` oder `parse error near ')'`).
+
+## WebP-Vorschaubilder (wichtig — sonst hängt Studio)
+
+Ohne Previews lädt das Grid Vollbilder/Videos und friert ein.
+
+```bash
+cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
+source catalog/.venv/bin/activate
+export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv
+python catalog/scripts/build_web_previews.py --thumbs --posters
+```
+
+Ausgabe: `~/CatalogData/werkarchiv/derivatives/preview/{work_id}.webp`
 
 ## Studio mit CatalogData
 
 ```bash
 lsof -nP -iTCP:8787 -sTCP:LISTEN -t | xargs kill -9 2>/dev/null
 sleep 1
-cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv/studio"
+cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
 export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv
 npm run studio
 ```
@@ -21,7 +34,27 @@ npm run studio
 Browser: http://127.0.0.1:8787/katalog  
 Daten: `catalog.json` + Medien unter `~/CatalogData/werkarchiv/work/ready/`
 
-Wenn nur Demo-Motiv erscheint: `CATALOG_DATA_ROOT` fehlt oder Cloud-Web-App (kein Mac-Filesystem).
+Gruppieren: rechts Bildgruppen, links Videos aus `Desktop/art/video_mp4`. Zuweisungen liegen in `~/CatalogData/werkarchiv/studio/video-assignments.json` und `catalog.json`.
+
+Wenn nur Demo-Motiv erscheint: `CATALOG_DATA_ROOT` fehlt, alter Server auf :8787, oder Cursor-Cloud-Preview (kein Mac-Filesystem).
+
+```bash
+cd "/Users/martinhuemmecke/Library/Mobile Documents/com~apple~CloudDocs/projekte/cursor/werkarchiv"
+bash catalog/scripts/studio_doctor_mac.sh
+export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv
+lsof -nP -iTCP:8787 -sTCP:LISTEN -t | xargs kill -9 2>/dev/null || true
+npm run studio
+```
+
+Danach Browser: `http://127.0.0.1:8787/katalog` — Check:
+
+```bash
+curl -s http://127.0.0.1:8787/api/info | python3 -m json.tool
+```
+
+Erwartet: `"demo": false`, `"work_count"` ≫ 1, `data_root` endet auf `CatalogData/werkarchiv`.
+
+Demo absichtlich: `STUDIO_DEMO=1 npm run studio`.
 
 ## Studio-Code aktualisieren
 

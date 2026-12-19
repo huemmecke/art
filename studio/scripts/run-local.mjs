@@ -116,36 +116,74 @@ function freePort() {
   }
 }
 
-async function main() {
+function catalogStats(filePath) {
+  if (!fs.existsSync(filePath)) return { works: 0, assets: 0, exists: false };
+  try {
+    const raw = JSON.parse(fs.readFileSync(filePath, "utf8"));
+    return {
+      exists: true,
+      works: Number(raw.work_count ?? raw.works?.length ?? 0),
+      assets: Number(raw.asset_count ?? raw.assets?.length ?? 0),
+    };
+  } catch {
+    return { works: 0, assets: 0, exists: true };
+  }
+}
+
+function printBanner(stats) {
+  const isFixtures = path.resolve(dataRoot) === path.resolve(fixturesRoot);
+  console.log("");
+  console.log("  Werkarchiv Studio (Next.js)");
+  console.log(`  → ${url}/katalog`);
+  if (demo || isFixtures) {
+    console.log("  Mode:     ★ DEMO (studio/fixtures) — keine echten Motive ★");
+  }
+  console.log(`  Data root: ${dataRoot}`);
+  console.log(
+    `  catalog.json: ${catalogPath}${stats.exists ? "" : "  ★ FEHLT ★"}`
+  );
+  if (stats.exists) {
+    console.log(`  Motive:    ${stats.works}   Assets: ${stats.assets}`);
+  }
   const profileCandidates = [
     path.join(studioRoot, "..", "catalog", "config", "archives", "mh.yaml"),
     path.join(studioRoot, "config", "archive-profile.yaml"),
   ];
   const profilePath = profileCandidates.find((p) => fs.existsSync(p)) || null;
-
-  console.log("");
-  console.log("  Werkarchiv Studio (Next.js)");
-  console.log(`  → ${url}/katalog`);
-  if (demo) console.log("  Mode:     DEMO (studio/fixtures)");
-  console.log(`  Data root: ${dataRoot}`);
-  console.log(
-    `  catalog.json: ${catalogPath}${fs.existsSync(catalogPath) ? "" : "  (fehlt noch — Demo/leer ok)"}`
-  );
   console.log(
     `  Archiv-Profil: ${profilePath || "FEHLT — Dropdowns werden Freitext (sync catalog/config oder studio/config)"}`
   );
+  if (!stats.exists && !demo && !isFixtures) {
+    console.log("");
+    console.log("  ★ catalog.json fehlt unter Data root.");
+    console.log("    Prüfen: ls \"$CATALOG_DATA_ROOT/catalog.json\"");
+    console.log("    Oder:   bash catalog/scripts/studio_doctor_mac.sh");
+  }
   console.log("");
+}
+
+async function main() {
+  const stats = catalogStats(catalogPath);
+  printBanner(stats);
 
   const info = await fetchInfo();
   if (info) {
-    const same =
-      path.resolve(info.data_root || "") === path.resolve(dataRoot) ||
+    const sameRoot =
+      path.resolve(info.data_root || "") === path.resolve(dataRoot);
+    const sameCatalog =
       path.resolve(info.catalog_path || "") === path.resolve(catalogPath);
+    const same = sameRoot && sameCatalog;
     if (same) {
       console.log(`==> Studio läuft bereits mit diesem Data-Root → ${url}/katalog`);
-      console.log("    (Browser öffnen; kein zweiter Server nötig)");
+      console.log(
+        `    live: demo=${Boolean(info.demo)} works=${info.work_count ?? "?"} data_root=${info.data_root}`
+      );
+      console.log("    (Browser: http://127.0.0.1:8787 — nicht Cursor-Cloud-Preview)");
       process.exit(0);
     }
+    console.log(
+      `==> Alter Server (data_root=${info.data_root || "?"}) ≠ gewünscht — Port freigeben…`
+    );
   }
 
   freePort();
