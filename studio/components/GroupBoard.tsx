@@ -108,7 +108,6 @@ export function GroupBoard() {
   const [status, setStatus] = useState<string | null>(null);
   const [doneIds, setDoneIds] = useState<Set<string>>(() => new Set());
   const [blockedPaths, setBlockedPaths] = useState<Set<string>>(() => new Set());
-  const [blockedAssetIds, setBlockedAssetIds] = useState<Set<string>>(() => new Set());
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -152,7 +151,7 @@ export function GroupBoard() {
       setYear("");
       return;
     }
-    const keys = draftKeysForMembers(current.members, blockedPaths, blockedAssetIds);
+    const keys = draftKeysForMembers(current.members, blockedPaths);
     setDraftKeys(keys);
     const primaryStill = current.members.find(
       (m) => m.kind === "still" && keys.includes(m.key)
@@ -203,7 +202,6 @@ export function GroupBoard() {
     const key = asset.key;
     if (!key) return;
     setBlockedPaths((bp) => new Set(bp).add(asset.path));
-    setBlockedAssetIds((ba) => new Set(ba).add(asset.asset_id));
     setDraftKeys((prev) => {
       const next = prev.filter((k) => k !== key);
       setPrimaryKey((p) => (p === key ? next[0] || null : p));
@@ -218,12 +216,6 @@ export function GroupBoard() {
       if (!bp.has(asset.path)) return bp;
       const next = new Set(bp);
       next.delete(asset.path);
-      return next;
-    });
-    setBlockedAssetIds((ba) => {
-      if (!ba.has(asset.asset_id)) return ba;
-      const next = new Set(ba);
-      next.delete(asset.asset_id);
       return next;
     });
     setDraftKeys((prev) => [...prev, key]);

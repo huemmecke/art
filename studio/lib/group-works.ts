@@ -23,6 +23,11 @@ export type GroupResult = {
 
 const VIDEO_RE = /\.(mov|mp4|m4v)$/i;
 
+/** Stabiler, eindeutiger Key — asset_id allein kollidiert oft (Still+Video gleiche ID). */
+export function flatAssetKey(workId: string, assetId: string, filePath: string): string {
+  return `${workId}::${assetId}::${filePath || ""}`;
+}
+
 function nowIso(): string {
   return new Date().toISOString().replace(/\.\d{3}Z$/, "+00:00");
 }
@@ -59,7 +64,7 @@ export function flattenAssets(catalog: CatalogFile): FlatAsset[] {
     for (const mem of allMembers(work)) {
       if (!mem.path || !mem.asset_id) continue;
       out.push({
-        key: `${wid}::${mem.asset_id}`,
+        key: flatAssetKey(wid, mem.asset_id, mem.path),
         work_id: wid,
         asset_id: mem.asset_id,
         path: mem.path,
@@ -71,8 +76,16 @@ export function flattenAssets(catalog: CatalogFile): FlatAsset[] {
       });
     }
   }
-  out.sort((a, b) => a.path.localeCompare(b.path, "en"));
-  return out;
+  // Exakte Duplikate (gleiche work+id+path) raus — sonst React-Key-Crash
+  const seen = new Set<string>();
+  const unique: FlatAsset[] = [];
+  for (const a of out) {
+    if (seen.has(a.key)) continue;
+    seen.add(a.key);
+    unique.push(a);
+  }
+  unique.sort((a, b) => a.path.localeCompare(b.path, "en"));
+  return unique;
 }
 
 /** Same file listed under more than one work_id — common after bad merges. */
@@ -94,14 +107,13 @@ export function pathsSharedAcrossWorks(assets: FlatAsset[]): Map<string, string[
   return dups;
 }
 
-/** Session-Sperre: rausgenommene Pfade/IDs bleiben in der nächsten Queue-Gruppe unchecked. */
+/** Session-Sperre: nur Pfad — asset_id ist oft nicht eindeutig (Still+Video). */
 export function isAssetSessionBlocked(
   asset: Pick<FlatAsset, "path" | "asset_id">,
   blockedPaths: Set<string>,
-  blockedAssetIds: Set<string>
+  _blockedAssetIds: Set<string> = new Set()
 ): boolean {
   if (asset.path && blockedPaths.has(asset.path)) return true;
-  if (asset.asset_id && blockedAssetIds.has(asset.asset_id)) return true;
   return false;
 }
 
@@ -178,7 +190,16 @@ export function groupAssets(req: GroupRequest): GroupResult {
 
   for (const work of works) {
     for (const mem of allMembers(work)) {
-      byKey.set(`${work.work_id}::${mem.asset_id}`, { work, member: mem });
+      if (!mem.path || !mem.asset_id) continue;
+      byKey.set(flatAssetKey(work.work_id || "", mem.asset_id, mem.path), {
+        work,
+        member: mem,
+      });
+      // Legacy-Keys (ohne Path) nur setzen, wenn noch frei — alte Clients
+      const legacy = `${work.work_id}::${mem.asset_id}`;
+      if (!byKey.has(legacy)) {
+        byKey.set(legacy, { work, member: mem });
+      }
     }
   }
 
@@ -310,14 +331,21 @@ export function groupAssets(req: GroupRequest): GroupResult {
       nextWorks.push(work);
       continue;
     }
+    const wid = work.work_id || "";
     const keepStills = (work.members?.stills || []).filter(
-      (m) => !removeKeys.has(`${work.work_id}::${m.asset_id}`)
+      (m) =>
+        !removeKeys.has(flatAssetKey(wid, m.asset_id, m.path)) &&
+        !removeKeys.has(`${wid}::${m.asset_id}`)
     );
     const keepFramed = (work.members?.framed || []).filter(
-      (m) => !removeKeys.has(`${work.work_id}::${m.asset_id}`)
+      (m) =>
+        !removeKeys.has(flatAssetKey(wid, m.asset_id, m.path)) &&
+        !removeKeys.has(`${wid}::${m.asset_id}`)
     );
     const keepVideos = (work.members?.videos || []).filter(
-      (m) => !removeKeys.has(`${work.work_id}::${m.asset_id}`)
+      (m) =>
+        !removeKeys.has(flatAssetKey(wid, m.asset_id, m.path)) &&
+        !removeKeys.has(`${wid}::${m.asset_id}`)
     );
     const left = keepStills.length + keepFramed.length + keepVideos.length;
     if (left === 0) {
