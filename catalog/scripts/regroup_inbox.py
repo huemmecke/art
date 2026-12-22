@@ -133,9 +133,9 @@ def year_for(paths: list[Path]) -> tuple[str, str | None]:
     return f"{when.year:04d}", src
 
 
-def unique_id(year: str, primary: Path, used: set[str]) -> str:
+def unique_id(primary: Path, used: set[str]) -> str:
     uid = file_uid(primary)
-    base = f"MH-{year}-{uid}"
+    base = f"MH-{uid}"
     cand = base
     n = 1
     while cand in used:
@@ -300,8 +300,7 @@ def main() -> None:
     for i, cluster in enumerate(clusters, start=1):
         cluster = sorted(cluster, key=lambda p: p.name)
         primary_src = cluster[0]
-        year, year_src = year_for(cluster)
-        wid = unique_id(year, primary_src, used)
+        wid = unique_id(primary_src, used)
         stills = []
         for vi, src in enumerate(cluster):
             asset = wid if vi == 0 else f"{wid}__v{vi}"
@@ -323,9 +322,9 @@ def main() -> None:
                 "work_id": wid,
                 "catalog": {"title": wid, "language": "de"},
                 "creation_year": {
-                    "value": None if year == "XXXX" else int(year),
-                    "source": year_src,
-                    "needs_review": year == "XXXX",
+                    "value": None,
+                    "source": None,
+                    "needs_review": True,
                 },
                 "members": {"stills": stills, "framed": [], "videos": []},
                 "enrichment": {"group_method": "visual+filename", "notes": "regroup_inbox Bilder"},
@@ -357,7 +356,6 @@ def main() -> None:
             progress.error(f"{video.name}: Screenshots fehlgeschlagen ({exc})")
             frames = []
         match_id, score = best_group_for_frames(frames, group_primaries, min_score, visual_cfg)
-        year, year_src = year_for([video])
         if match_id and match_id in work_by_id:
             work = work_by_id[match_id]
             nvid = len(work["members"]["videos"])
@@ -381,7 +379,7 @@ def main() -> None:
             )
             linked += 1
         else:
-            wid = unique_id(year, video, used)
+            wid = unique_id(video, used)
             dest = ready / f"{wid}{video.suffix.lower()}"
             copy_as(video, dest)
             works.append(
@@ -389,9 +387,9 @@ def main() -> None:
                     "work_id": wid,
                     "catalog": {"title": wid, "language": "de"},
                     "creation_year": {
-                        "value": None if year == "XXXX" else int(year),
-                        "source": year_src,
-                        "needs_review": year == "XXXX",
+                        "value": None,
+                        "source": None,
+                        "needs_review": True,
                     },
                     "members": {
                         "stills": [],
