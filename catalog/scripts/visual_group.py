@@ -266,20 +266,60 @@ def cluster_paths(
 
     n = len(thumbs)
     print(f"  visual: {n} Bilder, Paarvergleich (nur Geometrie/Crop)…")
-    merges = 0
+    visual_edges: list[tuple[int, int, float, str]] = []
     for i in range(n):
         for j in range(i + 1, n):
-            if uf.find(i) == uf.find(j):
-                continue
             score, method = pair_score(thumbs[i], thumbs[j], cfg)
             if score >= min_score:
-                uf.union(i, j)
-                merges += 1
-                print(
-                    f"    link {thumbs[i].path.name} ↔ {thumbs[j].path.name} "
-                    f"({method} {score:.2f})"
-                )
-    print(f"  visual: {merges} neue Verknüpfungen")
+                visual_edges.append((i, j, score, method))
+
+    # Übersichtsfotos (mehrere Werke auf einem Tisch) matchen jede Einzelkarte
+    # und würden per Union-Find fremde Werke zu einer Riesengruppe verketten.
+    adj: dict[int, set[int]] = {i: set() for i in range(n)}
+    for i, j, _s, _m in visual_edges:
+        adj[i].add(j)
+        adj[j].add(i)
+
+    bridges: set[int] = set()
+    for i in range(n):
+        neigh = list(adj[i])
+        if len(neigh) < 2:
+            continue
+        parent = {x: x for x in neigh}
+
+        def find(x: int) -> int:
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+
+        neigh_set = set(neigh)
+        for a, b, _s, _m in visual_edges:
+            if a in neigh_set and b in neigh_set:
+                ra, rb = find(a), find(b)
+                if ra != rb:
+                    parent[rb] = ra
+        comps = {find(x) for x in neigh}
+        if len(comps) >= 2:
+            bridges.add(i)
+            print(
+                f"    skip bridge {thumbs[i].path.name} "
+                f"({len(neigh)} Treffer, {len(comps)} getrennte Nachbargruppen)"
+            )
+
+    merges = 0
+    for i, j, score, method in visual_edges:
+        if i in bridges or j in bridges:
+            continue
+        if uf.find(i) == uf.find(j):
+            continue
+        uf.union(i, j)
+        merges += 1
+        print(
+            f"    link {thumbs[i].path.name} ↔ {thumbs[j].path.name} "
+            f"({method} {score:.2f})"
+        )
+    print(f"  visual: {merges} neue Verknüpfungen, {len(bridges)} Übersichtsfotos getrennt")
 
     buckets: dict[int, list[Thumb]] = {}
     for i, t in enumerate(thumbs):

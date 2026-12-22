@@ -65,12 +65,13 @@ derivatives:
     format: jpg
     quality: 95
     max_side: null  # full after orientation
+  # Studio-Grid: build_web_previews.py → derivatives/preview/*.webp (max_side 800)
   web:
     format: webp
-    quality: 82
-    max_side: 2048
+    quality: 80
+    max_side: 800
   thumb:
-    format: jpg
+    format: webp
     quality: 80
     max_side: 400
 
