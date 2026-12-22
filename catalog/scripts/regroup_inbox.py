@@ -245,6 +245,11 @@ def main() -> None:
     ap.add_argument("--images", type=Path)
     ap.add_argument("--videos", type=Path)
     ap.add_argument("--min-score", type=float, default=0.0)
+    ap.add_argument(
+        "--images-only",
+        action="store_true",
+        help="nur Bildgruppen neu bauen, Videos nicht anfassen",
+    )
     args = ap.parse_args()
 
     root = data_root()
@@ -337,6 +342,27 @@ def main() -> None:
             ready_files=len(list(ready.iterdir())),
             message=f"Bildgruppe {i}/{len(clusters)} → {wid}",
         )
+
+    if args.images_only:
+        asset_count = sum(len((w.get("members") or {}).get("stills") or []) for w in works)
+        catalog = {
+            "schema": "huemmecke.catalog/v0",
+            "updated_at": now_iso(),
+            "work_count": len(works),
+            "asset_count": asset_count,
+            "works": works,
+            "regroup": {"images": str(img_dir), "videos": None, "images_only": True},
+        }
+        (root / "catalog.json").write_text(
+            json.dumps(catalog, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        progress.update(
+            phase="done",
+            message=f"Bilder fertig: {len(works)} Gruppen, {asset_count} Assets",
+            ready_files=len([p for p in ready.iterdir() if p.is_file()]),
+        )
+        print(f"Fortschritt: {progress.md_path}")
+        return
 
     # Videos
     progress.update(phase="videos", message="Videos: 4 Screenshots und Zuordnung zu Bildgruppen")
