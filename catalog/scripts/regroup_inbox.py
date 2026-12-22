@@ -29,7 +29,7 @@ if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
 from assign_work_ids import file_uid  # noqa: E402
-from media_meta import best_capture  # noqa: E402
+from media_meta import read_path_capture  # noqa: E402
 from paths import data_root, load_pipeline_config  # noqa: E402
 from visual_group import cluster_paths, pair_score, prepare_thumbs  # noqa: E402
 from wv import parse_legacy_path  # noqa: E402
@@ -115,15 +115,22 @@ class Progress:
         self.md_path.write_text("\n".join(lines), encoding="utf-8")
 
 
-def year_for(paths: list[Path]) -> str:
-    info = best_capture(paths)
-    when = info.get("datetime")
-    if when is None:
-        return "XXXX"
-    try:
-        return f"{when.year:04d}"
-    except Exception:
-        return "XXXX"
+def year_for(paths: list[Path]) -> tuple[str, str | None]:
+    """Jahr nur aus EXIF/QuickTime. Datei-mtime ist das Kopierdatum und wird ignoriert."""
+    trusted: list[tuple] = []
+    for p in paths:
+        if not p.is_file():
+            continue
+        info = read_path_capture(p)
+        when = info.get("datetime")
+        src = info.get("source")
+        if when is None or src not in {"exif", "quicktime"}:
+            continue
+        trusted.append((when, src))
+    if not trusted:
+        return "XXXX", None
+    when, src = min(trusted, key=lambda t: t[0])
+    return f"{when.year:04d}", src
 
 
 def unique_id(year: str, primary: Path, used: set[str]) -> str:
@@ -293,7 +300,7 @@ def main() -> None:
     for i, cluster in enumerate(clusters, start=1):
         cluster = sorted(cluster, key=lambda p: p.name)
         primary_src = cluster[0]
-        year = year_for(cluster)
+        year, year_src = year_for(cluster)
         wid = unique_id(year, primary_src, used)
         stills = []
         for vi, src in enumerate(cluster):
@@ -317,7 +324,7 @@ def main() -> None:
                 "catalog": {"title": wid, "language": "de"},
                 "creation_year": {
                     "value": None if year == "XXXX" else int(year),
-                    "source": "exif",
+                    "source": year_src,
                     "needs_review": year == "XXXX",
                 },
                 "members": {"stills": stills, "framed": [], "videos": []},
@@ -350,7 +357,7 @@ def main() -> None:
             progress.error(f"{video.name}: Screenshots fehlgeschlagen ({exc})")
             frames = []
         match_id, score = best_group_for_frames(frames, group_primaries, min_score, visual_cfg)
-        year = year_for([video])
+        year, year_src = year_for([video])
         if match_id and match_id in work_by_id:
             work = work_by_id[match_id]
             nvid = len(work["members"]["videos"])
@@ -383,8 +390,8 @@ def main() -> None:
                     "catalog": {"title": wid, "language": "de"},
                     "creation_year": {
                         "value": None if year == "XXXX" else int(year),
-                        "source": "quicktime",
-                        "needs_review": True,
+                        "source": year_src,
+                        "needs_review": year == "XXXX",
                     },
                     "members": {
                         "stills": [],
