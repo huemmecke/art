@@ -24,7 +24,7 @@ fi
 mkdir -p "$SCRIPTS"
 echo "Ziel: $SCRIPTS"
 echo "Ref:  $REF"
-for f in paths.py wv.py media_meta.py visual_group.py video_link.py ingest.py assign_ids.py build_work_sidecars.py vision_enrich.py assign_work_ids.py apply_vision_ids.py recover_temp_auto_ids.py repair_catalog_media_paths.py frontal_extract.py review_ui.py qr_scan.py board.py regroup_inbox.py fix_regroup_years.py drop_regroup_year.py reset_and_rerun.sh sync_scripts_mac.sh; do
+for f in paths.py wv.py media_meta.py visual_group.py video_link.py ingest.py assign_ids.py build_work_sidecars.py vision_enrich.py assign_work_ids.py apply_vision_ids.py recover_temp_auto_ids.py repair_catalog_media_paths.py frontal_extract.py review_ui.py qr_scan.py board.py regroup_inbox.py prepare_video_stills.py fix_regroup_years.py drop_regroup_year.py reset_and_rerun.sh sync_scripts_mac.sh; do
   echo "→ $f"
   curl -fsSL -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' \
     "$BASE/$f?$(date +%s)" -o "$SCRIPTS/$f" || echo "  (skip $f)"
@@ -51,5 +51,7 @@ echo "  grep PIPELINE_LAYOUT catalog/scripts/build_work_sidecars.py || grep flat
 echo "Dann Gruppierung:"
 echo "  source catalog/.venv/bin/activate"
 echo "  export CATALOG_DATA_ROOT=~/CatalogData/werkarchiv"
-echo "  python catalog/scripts/regroup_inbox.py"
-echo "Fortschritt: ~/CatalogData/werkarchiv/reports/group-progress.md"
+echo "  python catalog/scripts/regroup_inbox.py --images-only"
+echo "  python catalog/scripts/prepare_video_stills.py"
+echo "Fortschritt Bilder: ~/CatalogData/werkarchiv/reports/group-progress.md"
+echo "Fortschritt Videos: ~/CatalogData/werkarchiv/reports/video-stills-progress.md"
