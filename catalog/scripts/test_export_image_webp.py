@@ -56,6 +56,22 @@ class ExportRunTests(unittest.TestCase):
             self.assertFalse((web / "MH-VID__kf1.webp").exists())
             self.assertTrue((ready / "MH-IMG.jpg").is_file())
 
+            stale = web / "MH-GONE.webp"
+            stale.write_bytes(b"old")
+            nested = ready / "parked"
+            nested.mkdir()
+            img.save(nested / "MH-NESTED.jpg", quality=90)
+            proc2 = subprocess.run(
+                ["python3", str(Path(__file__).with_name("export_image_webp.py"))],
+                cwd=str(Path(__file__).resolve().parent),
+                env=env,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(proc2.returncode, 0, proc2.stderr + proc2.stdout)
+            self.assertFalse(stale.exists())
+            self.assertFalse((web / "MH-NESTED.webp").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

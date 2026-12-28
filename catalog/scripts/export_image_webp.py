@@ -139,6 +139,7 @@ def main() -> None:
         raise SystemExit(f"Keine Werkfotos in {ready}")
 
     written = skipped = 0
+    keep = {src.stem for src in images}
     for i, src in enumerate(images, start=1):
         dest = dest_dir / f"{src.stem}.webp"
         if dest.is_file() and dest.stat().st_size > 0 and not args.force:
@@ -157,12 +158,18 @@ def main() -> None:
                 message=f"WebP {i}/{len(images)}: {src.name}",
             )
 
+    removed = 0
+    for old in dest_dir.glob("*.webp"):
+        if old.stem not in keep:
+            old.unlink()
+            removed += 1
+
     progress.update(
         phase="done",
         images_done=len(images),
         written=written,
         skipped=skipped,
-        message=f"Fertig: {written} geschrieben, {skipped} schon vorhanden",
+        message=f"Fertig: {written} geschrieben, {skipped} schon vorhanden, {removed} entfernt",
     )
     print(f"Fortschritt: {progress.md_path}")
     print(f"WebP:        {dest_dir}")
