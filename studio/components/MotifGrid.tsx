@@ -31,8 +31,12 @@ function MotifThumb({ work }: { work: Work }) {
   const members = allMembers(work);
   const frontalId = work.presentation?.frontal_asset_id;
   const frontal = members.find((m) => m.asset_id === frontalId) || members.find((m) => m.role === "frontal");
-  const still = members.find((m) => !isVideoMember(m));
-  const pick = frontal || still || members[0];
+  const stills = members.filter((m) => !isVideoMember(m));
+  const still = stills[0];
+  const pick =
+    frontal && stills.some((m) => m.asset_id === frontal.asset_id && m.path === frontal.path)
+      ? frontal
+      : still || members[0];
   const isVideo = pick ? isVideoMember(pick) : false;
 
   return (

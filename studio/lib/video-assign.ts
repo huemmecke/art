@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadCatalog, saveCatalog } from "@/lib/catalog";
+import { filterWorksForDisplay } from "@/lib/visible-catalog";
 import { resolveDataRoot } from "@/lib/paths";
 import type { MediaMember, Work } from "@/lib/types";
 
@@ -286,7 +287,7 @@ export function buildImageGroups(works: Work[]): ImageGroup[] {
 export function loadVideoBoard(): VideoBoard {
   const root = resolveDataRoot();
   const { catalog } = loadCatalog();
-  const works = catalog.works || [];
+  const works = filterWorksForDisplay(root, catalog.works || []);
   const assigns = loadAssignments(root);
   const source = videoSourceDir();
   const images = imageSourceDir();
