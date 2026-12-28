@@ -11,6 +11,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from PIL import Image
+
 from prepare_video_stills import (
     collect_used_ids,
     sample_stamps,
@@ -112,7 +114,9 @@ class PrepareRunTests(unittest.TestCase):
                     "-f",
                     "lavfi",
                     "-i",
-                    "testsrc=size=320x240:rate=10:duration=2",
+                    "testsrc=size=1080x1080:rate=10:duration=2",
+                    "-vf",
+                    "setsar=9/16",
                     "-pix_fmt",
                     "yuv420p",
                     str(video),
@@ -138,6 +142,10 @@ class PrepareRunTests(unittest.TestCase):
                 still = ready / name
                 self.assertTrue(still.is_file(), name)
                 self.assertGreater(still.stat().st_size, 0)
+                with Image.open(still) as im:
+                    w, h = im.size
+                self.assertNotEqual(w, h, name)
+                self.assertAlmostEqual(w / h, 9 / 16, places=2)
             updated = json.loads((root / "catalog.json").read_text(encoding="utf-8"))
             ids = {w["work_id"] for w in updated["works"]}
             self.assertIn("MH-IMAGE001", ids)

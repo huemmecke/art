@@ -35,6 +35,12 @@ from paths import data_root  # noqa: E402
 VIDEO_EXTS = {".mp4", ".mov", ".m4v"}
 STILL_FRACS = (0.10, 0.35, 0.60, 0.85)
 KF_COUNT = 4
+# Viele MP4s sind intern 1080x1080 mit SAR 9:16. JPEG hat quadratische Pixel,
+# deshalb zuerst SAR anwenden, sonst werden die Stills quadratisch verzerrt.
+STILL_VF = (
+    "scale=iw*sar:ih,setsar=1,"
+    "scale=w='if(gte(iw,ih),min(1280,iw),-2)':h='if(gt(ih,iw),min(1280,ih),-2)'"
+)
 
 
 def now_iso() -> str:
@@ -125,7 +131,7 @@ def _ffmpeg_frame(video: Path, ts: float, dest: Path, *, accurate: bool) -> bool
         "-frames:v",
         "1",
         "-vf",
-        "scale=1280:-2",
+        STILL_VF,
         "-q:v",
         "3",
         str(tmp),
@@ -144,8 +150,8 @@ def _ffmpeg_frame(video: Path, ts: float, dest: Path, *, accurate: bool) -> bool
     return True
 
 
-def extract_still(video: Path, ts: float, dest: Path) -> bool:
-    if dest.is_file() and dest.stat().st_size > 0:
+def extract_still(video: Path, ts: float, dest: Path, *, force: bool = False) -> bool:
+    if not force and dest.is_file() and dest.stat().st_size > 0:
         return True
     if _ffmpeg_frame(video, ts, dest, accurate=False):
         return True
