@@ -21,7 +21,7 @@ _SCRIPTS = Path(__file__).resolve().parent
 if str(_SCRIPTS) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS))
 
-from build_web_previews import resize_to_webp  # noqa: E402
+from build_web_previews import register_heif, resize_to_webp  # noqa: E402
 from paths import data_root  # noqa: E402
 
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".heic", ".heif", ".tif", ".tiff", ".webp"}
@@ -119,6 +119,7 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=0)
     args = ap.parse_args()
 
+    register_heif()
     root = resolve_root()
     ready = root / "work" / "ready"
     dest_dir = root / "derivatives" / "web"

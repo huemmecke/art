@@ -40,6 +40,13 @@ def die(msg: str, code: int = 1) -> None:
 
 def register_heif() -> None:
     try:
+        from PIL import Image
+
+        # Archivscans können größer als Pillows Default-Limit sein.
+        Image.MAX_IMAGE_PIXELS = 500_000_000
+    except ImportError:
+        pass
+    try:
         import pillow_heif
 
         pillow_heif.register_heif_opener()
