@@ -36,6 +36,27 @@ def resolve_root() -> Path:
     return root
 
 
+def still_is_square(path: Path) -> bool:
+    if not path.is_file() or path.stat().st_size == 0:
+        return True
+    try:
+        from PIL import Image
+
+        with Image.open(path) as im:
+            w, h = im.size
+        return w == h
+    except Exception:
+        return True
+
+
+def video_already_fixed(video: Path) -> bool:
+    for n in range(1, 5):
+        dest = video.with_name(f"{video.stem}__kf{n}.jpg")
+        if still_is_square(dest):
+            return False
+    return True
+
+
 def list_ready_videos(root: Path) -> list[Path]:
     ready = root / "work" / "ready"
     dirs = [ready / "video", ready]
@@ -63,8 +84,13 @@ def main() -> None:
     if not videos:
         raise SystemExit("Keine Videos in work/ready oder work/ready/video")
 
-    ok = fail = 0
+    ok = fail = skipped = 0
     for i, video in enumerate(videos, start=1):
+        if video_already_fixed(video):
+            skipped += 1
+            if i % 25 == 0 or i == len(videos):
+                print(f"  {i}/{len(videos)}  ok={ok}  skip={skipped}  fehl={fail}")
+            continue
         stamps = sample_stamps(video_duration(video))
         missing = 0
         for n, ts in enumerate(stamps, start=1):
@@ -77,9 +103,9 @@ def main() -> None:
         else:
             ok += 1
         if i % 25 == 0 or i == len(videos):
-            print(f"  {i}/{len(videos)}  ok={ok}  fehl={fail}")
+            print(f"  {i}/{len(videos)}  ok={ok}  skip={skipped}  fehl={fail}")
 
-    print(f"Fertig: {ok} Videos neu gerendert, {fail} fehlgeschlagen")
+    print(f"Fertig: {ok} neu gerendert, {skipped} schon korrigiert, {fail} fehlgeschlagen")
     if fail:
         raise SystemExit(1)
 
