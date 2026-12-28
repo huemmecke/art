@@ -50,7 +50,17 @@ function mediaSrc(filePath: string, assetId?: string) {
   return mediaUrl(filePath, { thumb: true, assetId });
 }
 
-function StillThumb({ path, name, assetId }: { path: string; name: string; assetId?: string }) {
+function StillThumb({
+  path,
+  name,
+  assetId,
+  rotation = 0,
+}: {
+  path: string;
+  name: string;
+  assetId?: string;
+  rotation?: number;
+}) {
   const [broken, setBroken] = useState(false);
   if (broken) {
     return (
@@ -67,8 +77,27 @@ function StillThumb({ path, name, assetId }: { path: string; name: string; asset
       alt=""
       draggable={false}
       src={mediaSrc(path, assetId)}
+      style={{ transform: `rotate(${rotation}deg)` }}
       onError={() => setBroken(true)}
     />
+  );
+}
+
+function RotateButton({ onRotate }: { onRotate: () => void }) {
+  return (
+    <button
+      type="button"
+      className="group-tile-rotate"
+      title="Um 90° drehen"
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onRotate();
+      }}
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      90°
+    </button>
   );
 }
 
@@ -85,6 +114,8 @@ export function GroupBoard() {
   const [query, setQuery] = useState("");
   const [pool, setPool] = useState<"videos" | "images">("images");
   const [dropTarget, setDropTarget] = useState<"pool" | "group" | null>(null);
+  const [rotations, setRotations] = useState<Record<string, number>>({});
+  const [tileSize, setTileSize] = useState(112);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -112,6 +143,40 @@ export function GroupBoard() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useEffect(() => {
+    const saved = Number(window.localStorage.getItem("gruppieren-tile-size") || "112");
+    if (Number.isFinite(saved)) setTileSize(Math.min(216, Math.max(64, saved)));
+    fetch("/api/asset-rotation")
+      .then((r) => r.json())
+      .then((data: { rotations?: Record<string, number> }) => setRotations(data.rotations || {}))
+      .catch(() => setRotations({}));
+  }, []);
+
+  function changeTileSize(next: number) {
+    const size = Math.min(216, Math.max(64, next));
+    setTileSize(size);
+    window.localStorage.setItem("gruppieren-tile-size", String(size));
+  }
+
+  async function rotateKey(key: string) {
+    const before = rotations[key] || 0;
+    const optimistic = (before + 90) % 360;
+    setRotations((prev) => ({ ...prev, [key]: optimistic }));
+    try {
+      const res = await fetch("/api/asset-rotation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key, delta: 90 }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setRotations((prev) => ({ ...prev, [key]: data.degrees || 0 }));
+    } catch (err) {
+      setRotations((prev) => ({ ...prev, [key]: before }));
+      setStatus(err instanceof Error ? err.message : String(err));
+    }
+  }
 
   const safeIndex = (() => {
     if (!groups.length) return 0;
@@ -248,6 +313,18 @@ export function GroupBoard() {
           </p>
         </div>
         <div className="group-header-actions">
+          <label className="group-size-control">
+            Vorschau
+            <input
+              type="range"
+              min={64}
+              max={216}
+              step={8}
+              value={tileSize}
+              onChange={(e) => changeTileSize(Number(e.target.value))}
+            />
+            <span>{tileSize}px</span>
+          </label>
           <button type="button" className="ghost" onClick={() => void reload()} disabled={loading}>
             Neu laden
           </button>
@@ -255,7 +332,7 @@ export function GroupBoard() {
       </header>
 
       {error ? <p className="group-error">{error}</p> : null}
-      <p className="group-status">{status || "\u00a0"}</p>
+      {status ? <p className="group-status">{status}</p> : null}
       {!videoSource && !loading ? (
         <p className="group-error">
           Video-Ordner nicht gefunden. Erwartet: Desktop/art/video_mp4 (oder CATALOG_VIDEO_SOURCE).
@@ -289,7 +366,7 @@ export function GroupBoard() {
 
       {loading ? <p className="empty">Lade…</p> : null}
 
-      <div className="group-split">
+      <div className="group-split" style={{ ["--group-tile-min" as string]: `${tileSize}px` }}>
         <section
           className={`group-pane group-pane-pool${dropTarget === "pool" ? " is-drop" : ""}`}
           aria-label="Nicht zugeordnet"
@@ -341,7 +418,9 @@ export function GroupBoard() {
                     loading="lazy"
                     alt=""
                     src={`/api/video-poster?name=${encodeURIComponent(video.original_name)}`}
+                    style={{ transform: `rotate(${rotations[video.key] || 0}deg)` }}
                   />
+                  <RotateButton onRotate={() => void rotateKey(video.key)} />
                 </div>
               ))}
             </div>
@@ -356,7 +435,13 @@ export function GroupBoard() {
                   onDragStart={(e) => onDragStart(e, { key: img.key, from: "pool" })}
                 >
                   <div className="group-tile-media">
-                    <StillThumb path={img.path} name={img.original_name} assetId={img.asset_id} />
+                    <StillThumb
+                      path={img.path}
+                      name={img.original_name}
+                      assetId={img.asset_id}
+                      rotation={rotations[img.key] || 0}
+                    />
+                    <RotateButton onRotate={() => void rotateKey(img.key)} />
                   </div>
                   <div className="group-tile-cap">
                     <span>{img.original_name}</span>
@@ -399,7 +484,13 @@ export function GroupBoard() {
                   onDragStart={(e) => onDragStart(e, { key: still.key, from: "group" })}
                 >
                   <div className="group-tile-media">
-                    <StillThumb path={still.path} name={still.legacy_name} assetId={still.asset_id} />
+                    <StillThumb
+                      path={still.path}
+                      name={still.legacy_name}
+                      assetId={still.asset_id}
+                      rotation={rotations[still.key] || 0}
+                    />
+                    <RotateButton onRotate={() => void rotateKey(still.key)} />
                   </div>
                   <div className="group-tile-cap" title={still.path}>
                     <span>{still.legacy_name}</span>
