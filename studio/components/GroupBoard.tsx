@@ -41,12 +41,26 @@ type BoardResponse = {
   video_source?: string | null;
 };
 
+type DragPayload = {
+  key: string;
+  from: "pool" | "group";
+};
+
 function mediaSrc(filePath: string, assetId?: string) {
-  if (filePath.startsWith("/")) return mediaUrl(filePath);
   return mediaUrl(filePath, { thumb: true, assetId });
 }
 
-function StillThumb({ path, name, assetId }: { path: string; name: string; assetId?: string }) {
+function StillThumb({
+  path,
+  name,
+  assetId,
+  rotation = 0,
+}: {
+  path: string;
+  name: string;
+  assetId?: string;
+  rotation?: number;
+}) {
   const [broken, setBroken] = useState(false);
   if (broken) {
     return (
@@ -61,9 +75,29 @@ function StillThumb({ path, name, assetId }: { path: string; name: string; asset
       loading="lazy"
       decoding="async"
       alt=""
+      draggable={false}
       src={mediaSrc(path, assetId)}
+      style={{ transform: `rotate(${rotation}deg)` }}
       onError={() => setBroken(true)}
     />
+  );
+}
+
+function RotateButton({ onRotate }: { onRotate: () => void }) {
+  return (
+    <button
+      type="button"
+      className="group-tile-rotate"
+      title="Um 90° drehen"
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onRotate();
+      }}
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      90°
+    </button>
   );
 }
 
@@ -78,11 +112,10 @@ export function GroupBoard() {
   const [index, setIndex] = useState(0);
   const [activeGroupId, setActiveGroupId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [pool, setPool] = useState<"videos" | "images">("videos");
-  const [showOpen, setShowOpen] = useState(true);
-  const [showAssigned, setShowAssigned] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
-  const [busy, setBusy] = useState(false);
+  const [pool, setPool] = useState<"videos" | "images">("images");
+  const [dropTarget, setDropTarget] = useState<"pool" | "group" | null>(null);
+  const [rotations, setRotations] = useState<Record<string, number>>({});
+  const [tileSize, setTileSize] = useState(112);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -100,7 +133,6 @@ export function GroupBoard() {
         return nextGroups[0]?.work_id || null;
       });
       setVideoSource(data.video_source || null);
-      setSelected(new Set());
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -111,6 +143,40 @@ export function GroupBoard() {
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useEffect(() => {
+    const saved = Number(window.localStorage.getItem("gruppieren-tile-size") || "112");
+    if (Number.isFinite(saved)) setTileSize(Math.min(216, Math.max(64, saved)));
+    fetch("/api/asset-rotation")
+      .then((r) => r.json())
+      .then((data: { rotations?: Record<string, number> }) => setRotations(data.rotations || {}))
+      .catch(() => setRotations({}));
+  }, []);
+
+  function changeTileSize(next: number) {
+    const size = Math.min(216, Math.max(64, next));
+    setTileSize(size);
+    window.localStorage.setItem("gruppieren-tile-size", String(size));
+  }
+
+  async function rotateKey(key: string) {
+    const before = rotations[key] || 0;
+    const optimistic = (before + 90) % 360;
+    setRotations((prev) => ({ ...prev, [key]: optimistic }));
+    try {
+      const res = await fetch("/api/asset-rotation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key, delta: 90 }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      setRotations((prev) => ({ ...prev, [key]: data.degrees || 0 }));
+    } catch (err) {
+      setRotations((prev) => ({ ...prev, [key]: before }));
+      setStatus(err instanceof Error ? err.message : String(err));
+    }
+  }
 
   const safeIndex = (() => {
     if (!groups.length) return 0;
@@ -147,99 +213,94 @@ export function GroupBoard() {
     return () => window.removeEventListener("keydown", onKey);
   }, [groups.length, safeIndex]);
 
-  const filteredVideos = useMemo(() => {
+  const openImages = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return images.filter((img) => {
+      if (img.assigned_group_id) return false;
+      if (q && !img.original_name.toLowerCase().includes(q) && !img.asset_id.toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [images, query]);
+
+  const openVideos = useMemo(() => {
     const q = query.trim().toLowerCase();
     return videos.filter((v) => {
-      const assigned = Boolean(v.assigned_work_id);
-      if (assigned && !showAssigned) return false;
-      if (!assigned && !showOpen) return false;
+      if (v.assigned_work_id) return false;
       if (q && !v.original_name.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [videos, query, showAssigned, showOpen]);
+  }, [videos, query]);
 
-  const filteredImages = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return images.filter((img) => {
-      const assigned = Boolean(img.assigned_group_id);
-      if (assigned && !showAssigned) return false;
-      if (!assigned && !showOpen) return false;
-      if (q && !img.original_name.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [images, query, showAssigned, showOpen]);
-
-  function toggleSelect(name: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(name)) next.delete(name);
-      else next.add(name);
-      return next;
-    });
-  }
-
-  function selectVisible() {
-    if (pool === "videos") {
-      setSelected(new Set(filteredVideos.filter((v) => !v.assigned_work_id).map((v) => v.original_name)));
-    } else {
-      setSelected(new Set(filteredImages.filter((i) => !i.assigned_group_id).map((i) => i.original_name)));
-    }
-  }
-
-  async function assignSelected() {
-    if (!current || !selected.size) return;
-    setBusy(true);
-    setStatus(null);
-    try {
-      if (pool === "videos") {
-        const open = [...selected].filter((n) => !videos.find((v) => v.original_name === n)?.assigned_work_id);
-        const res = await fetch("/api/video-assign", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ work_id: current.work_id, original_names: open }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        setStatus(`${open.length} Video(s) → ${current.work_id}`);
-      } else {
-        const res = await fetch("/api/image-group", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ original_names: [...selected], group_id: current.work_id }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        setStatus(`${selected.size} Bild(er) → ${current.work_id}`);
+  function moveImageLocal(key: string, groupId: string | null) {
+    const img = images.find((item) => item.key === key);
+    if (!img) return;
+    setImages((prev) =>
+      prev.map((item) => (item.key === key ? { ...item, assigned_group_id: groupId } : item))
+    );
+    setGroups((prev) => {
+      const still: Still = {
+        key: img.key,
+        asset_id: img.asset_id,
+        path: img.path,
+        legacy_name: img.original_name,
+      };
+      let next = prev.map((g) => ({
+        ...g,
+        stills: g.stills.filter((s) => s.key !== key),
+      }));
+      if (groupId) {
+        const exists = next.some((g) => g.work_id === groupId);
+        if (!exists) {
+          next = [...next, { work_id: groupId, year: "", title: groupId, stills: [still] }];
+        } else {
+          next = next.map((g) =>
+            g.work_id === groupId ? { ...g, stills: [...g.stills, still] } : g
+          );
+        }
       }
-      await reload();
-    } catch (err) {
-      setStatus(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+      return next.filter((g) => g.stills.length > 0);
+    });
   }
 
-  async function removeImage(name: string) {
-    setBusy(true);
-    setStatus(null);
+  async function persistImage(key: string, groupId: string | null) {
+    const res = await fetch("/api/image-group", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ original_names: [key], group_id: groupId }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  }
+
+  async function assignImage(key: string, groupId: string | null) {
+    const before = images.find((item) => item.key === key)?.assigned_group_id ?? null;
+    if (before === groupId) return;
+    moveImageLocal(key, groupId);
+    setStatus(groupId ? `→ ${groupId}` : "zurück in den Pool");
     try {
-      const res = await fetch("/api/image-group", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ original_names: [name], group_id: null }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-      setStatus(`${name} aus der Gruppe genommen`);
-      await reload();
+      await persistImage(key, groupId);
     } catch (err) {
+      moveImageLocal(key, before);
       setStatus(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
     }
   }
 
-  const poolCount = pool === "videos" ? filteredVideos.length : filteredImages.length;
+  function onDragStart(e: React.DragEvent, payload: DragPayload) {
+    e.dataTransfer.setData("application/json", JSON.stringify(payload));
+    e.dataTransfer.effectAllowed = "move";
+  }
+
+  function readDrag(e: React.DragEvent): DragPayload | null {
+    try {
+      return JSON.parse(e.dataTransfer.getData("application/json")) as DragPayload;
+    } catch {
+      return null;
+    }
+  }
+
+  const poolCount = pool === "videos" ? openVideos.length : openImages.length;
 
   return (
     <div className="group-page">
@@ -247,11 +308,23 @@ export function GroupBoard() {
         <div>
           <h1 className="group-title">Gruppieren</h1>
           <p className="group-sub">
-            Rechts die Bildgruppe. Links Videos oder Bilder wählen und zuweisen. Haken rechts nimmt
-            ein Bild aus der Gruppe.
+            Links die nicht zugeordneten Bilder. Rechts die aktive Gruppe. Karten per Ziehen
+            verschieben.
           </p>
         </div>
         <div className="group-header-actions">
+          <label className="group-size-control">
+            Vorschau
+            <input
+              type="range"
+              min={64}
+              max={216}
+              step={8}
+              value={tileSize}
+              onChange={(e) => changeTileSize(Number(e.target.value))}
+            />
+            <span>{tileSize}px</span>
+          </label>
           <button type="button" className="ghost" onClick={() => void reload()} disabled={loading}>
             Neu laden
           </button>
@@ -289,130 +362,112 @@ export function GroupBoard() {
         >
           →
         </button>
-        <button
-          type="button"
-          onClick={() => void assignSelected()}
-          disabled={!current || busy || !selected.size}
-        >
-          {busy ? "…" : `${selected.size || ""} zuweisen`}
-        </button>
       </div>
 
       {loading ? <p className="empty">Lade…</p> : null}
 
-      <div className="group-split">
-        <section className="group-pane group-pane-pool" aria-label="Pool">
+      <div className="group-split" style={{ ["--group-tile-min" as string]: `${tileSize}px` }}>
+        <section
+          className={`group-pane group-pane-pool${dropTarget === "pool" ? " is-drop" : ""}`}
+          aria-label="Nicht zugeordnet"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDropTarget("pool");
+          }}
+          onDragLeave={() => setDropTarget((cur) => (cur === "pool" ? null : cur))}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDropTarget(null);
+            const payload = readDrag(e);
+            if (payload?.from === "group") void assignImage(payload.key, null);
+          }}
+        >
           <div className="group-pane-head">
             <div className="group-pool-tabs">
               <button
                 type="button"
-                className={pool === "videos" ? undefined : "ghost"}
-                onClick={() => {
-                  setPool("videos");
-                  setSelected(new Set());
-                }}
-              >
-                Videos
-              </button>
-              <button
-                type="button"
                 className={pool === "images" ? undefined : "ghost"}
-                onClick={() => {
-                  setPool("images");
-                  setSelected(new Set());
-                }}
+                onClick={() => setPool("images")}
               >
                 Bilder
               </button>
+              <button
+                type="button"
+                className={pool === "videos" ? undefined : "ghost"}
+                onClick={() => setPool("videos")}
+              >
+                Videos
+              </button>
             </div>
-            <span className="count">{poolCount}</span>
-          </div>
-          <div className="group-pool-filters">
-            <label>
-              <input
-                type="checkbox"
-                checked={showOpen}
-                onChange={(e) => setShowOpen(e.target.checked)}
-              />
-              nicht zugewiesen
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={showAssigned}
-                onChange={(e) => setShowAssigned(e.target.checked)}
-              />
-              zugewiesen
-            </label>
-            <button type="button" className="ghost" onClick={selectVisible} disabled={!poolCount}>
-              Offene wählen
-            </button>
+            <span className="count">{poolCount} offen</span>
           </div>
           <input
             type="search"
             className="group-pool-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Originalname suchen…"
+            placeholder="Name suchen…"
             autoComplete="off"
           />
 
           {pool === "videos" ? (
             <div className="group-video-grid">
-              {filteredVideos.map((video) => {
-                const on = selected.has(video.original_name);
-                const assigned = Boolean(video.assigned_work_id);
-                return (
-                  <button
-                    key={video.key}
-                    type="button"
-                    className={`group-video-tile${on ? " on" : ""}${assigned ? " assigned" : ""}`}
-                    disabled={assigned}
-                    title={video.original_name}
-                    onClick={() => toggleSelect(video.original_name)}
-                  >
-                    <img
-                      loading="lazy"
-                      alt=""
-                      src={`/api/video-poster?name=${encodeURIComponent(video.original_name)}`}
-                    />
-                    {on ? <span className="group-video-check">✓</span> : null}
-                  </button>
-                );
-              })}
+              {openVideos.map((video) => (
+                <div key={video.key} className="group-video-tile" title={video.original_name}>
+                  <img
+                    loading="lazy"
+                    alt=""
+                    src={`/api/video-poster?name=${encodeURIComponent(video.original_name)}`}
+                    style={{ transform: `rotate(${rotations[video.key] || 0}deg)` }}
+                  />
+                  <RotateButton onRotate={() => void rotateKey(video.key)} />
+                </div>
+              ))}
             </div>
           ) : (
             <div className="group-tile-grid group-tile-grid-pool">
-              {filteredImages.map((img) => {
-                const on = selected.has(img.original_name);
-                const assigned = Boolean(img.assigned_group_id);
-                return (
-                  <button
-                    key={img.key}
-                    type="button"
-                    className={`group-tile group-tile-add${on ? " is-primary" : ""}${assigned ? " is-assigned" : ""}`}
-                    onClick={() => {
-                      if (!assigned) toggleSelect(img.original_name);
-                    }}
-                    disabled={assigned}
-                    title={img.original_name}
-                  >
-                    <div className="group-tile-media">
-                      <StillThumb path={img.path} name={img.original_name} assetId={img.asset_id} />
-                    </div>
-                    <div className="group-tile-cap">
-                      <span>{img.original_name}</span>
-                      {assigned ? <span>{img.assigned_group_id}</span> : null}
-                    </div>
-                  </button>
-                );
-              })}
+              {openImages.map((img) => (
+                <div
+                  key={img.key}
+                  className="group-tile group-tile-add"
+                  draggable
+                  title={img.original_name}
+                  onDragStart={(e) => onDragStart(e, { key: img.key, from: "pool" })}
+                >
+                  <div className="group-tile-media">
+                    <StillThumb
+                      path={img.path}
+                      name={img.original_name}
+                      assetId={img.asset_id}
+                      rotation={rotations[img.key] || 0}
+                    />
+                    <RotateButton onRotate={() => void rotateKey(img.key)} />
+                  </div>
+                  <div className="group-tile-cap">
+                    <span>{img.original_name}</span>
+                  </div>
+                </div>
+              ))}
             </div>
           )}
-          {!loading && !poolCount ? <p className="empty">Keine Treffer für diesen Filter.</p> : null}
+          {!loading && !poolCount ? <p className="empty">Keine offenen Treffer.</p> : null}
         </section>
 
-        <section className="group-pane" aria-label="Bildgruppe">
+        <section
+          className={`group-pane${dropTarget === "group" ? " is-drop" : ""}`}
+          aria-label="Bildgruppe"
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDropTarget("group");
+          }}
+          onDragLeave={() => setDropTarget((cur) => (cur === "group" ? null : cur))}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDropTarget(null);
+            const payload = readDrag(e);
+            if (payload && current) void assignImage(payload.key, current.work_id);
+          }}
+        >
           <div className="group-pane-head">
             <h2>
               {current ? `Gruppe ${current.work_id}` : "Keine Gruppe"}{" "}
@@ -422,19 +477,21 @@ export function GroupBoard() {
           {current ? (
             <div className="group-tile-grid">
               {current.stills.map((still) => (
-                <div key={still.key} className="group-tile">
+                <div
+                  key={still.key}
+                  className="group-tile"
+                  draggable
+                  onDragStart={(e) => onDragStart(e, { key: still.key, from: "group" })}
+                >
                   <div className="group-tile-media">
-                    <StillThumb path={still.path} name={still.legacy_name} assetId={still.asset_id} />
-                  </div>
-                  <label className="group-tile-check">
-                    <input
-                      type="checkbox"
-                      checked
-                      disabled={busy}
-                      onChange={() => void removeImage(still.legacy_name)}
+                    <StillThumb
+                      path={still.path}
+                      name={still.legacy_name}
+                      assetId={still.asset_id}
+                      rotation={rotations[still.key] || 0}
                     />
-                    dabei
-                  </label>
+                    <RotateButton onRotate={() => void rotateKey(still.key)} />
+                  </div>
                   <div className="group-tile-cap" title={still.path}>
                     <span>{still.legacy_name}</span>
                   </div>

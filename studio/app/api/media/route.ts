@@ -2,7 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { NextResponse } from "next/server";
 import { resolveDataRoot } from "@/lib/paths";
-import { isVideoPath, resolveAssetThumb, resolvePreviewThumb } from "@/lib/preview-media";
+import {
+  isVideoPath,
+  resolveAssetThumb,
+  resolvePreviewThumb,
+  resolveWebStill,
+} from "@/lib/preview-media";
 import { resolveMediaFile } from "@/lib/resolve-media";
 import { imageSourceDir, videoSourceDir } from "@/lib/video-assign";
 
@@ -81,6 +86,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const rel = url.searchParams.get("path") || "";
   const wantThumb = url.searchParams.get("thumb") === "1";
+  const wantOriginal = url.searchParams.get("original") === "1";
   if (!rel || rel.includes("..")) {
     return NextResponse.json({ error: "bad path" }, { status: 400 });
   }
@@ -101,6 +107,13 @@ export async function GET(req: Request) {
       const size = fs.statSync(abs).size;
       if (wantThumb && /\.(mov|mp4|m4v)$/i.test(abs)) {
         return new NextResponse(null, { status: 204 });
+      }
+      if (!wantOriginal && !/\.(mov|mp4|m4v)$/i.test(abs)) {
+        const web = resolveWebStill(root, abs);
+        if (web) {
+          const webSize = fs.statSync(web).size;
+          return streamFile(web, "image/webp", webSize, null, "private, max-age=600");
+        }
       }
       return streamFile(abs, type, size, parseRange(req.headers.get("range"), size), "private, max-age=60");
     }
@@ -132,6 +145,15 @@ export async function GET(req: Request) {
       if (isVideoPath(rel)) {
         return new NextResponse(null, { status: 204 });
       }
+    }
+  }
+
+  // Werkverzeichnis-UI: WebP der Fotos, Originale nur mit original=1
+  if (!wantOriginal && !isVideoPath(rel)) {
+    const web = resolveWebStill(root, rel);
+    if (web) {
+      const size = fs.statSync(web).size;
+      return streamFile(web, "image/webp", size, null, "private, max-age=600");
     }
   }
 

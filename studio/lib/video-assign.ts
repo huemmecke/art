@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { loadCatalog, saveCatalog } from "@/lib/catalog";
+import { resolveWebStill } from "@/lib/preview-media";
+import { filterWorksForDisplay } from "@/lib/visible-catalog";
 import { resolveDataRoot } from "@/lib/paths";
 import type { MediaMember, Work } from "@/lib/types";
 
@@ -171,18 +173,31 @@ function listDirVideos(dir: string): string[] {
 }
 
 function findReadyVideo(root: string, originalName: string, legacyHints: string[]): string | null {
-  const ready = path.join(root, "work", "ready");
-  if (!fs.existsSync(ready)) return null;
+  const dirs = [path.join(root, "work", "ready", "video"), path.join(root, "work", "ready")];
   const want = new Set(
     [originalName, ...legacyHints].map((s) => s.toLowerCase()).filter(Boolean)
   );
   const stem = originalName.replace(/\.[^.]+$/, "").toLowerCase();
-  for (const name of fs.readdirSync(ready)) {
-    if (!VIDEO_RE.test(name)) continue;
-    if (want.has(name.toLowerCase())) return path.join(ready, name);
-    if (name.toLowerCase().startsWith(stem)) return path.join(ready, name);
+  for (const ready of dirs) {
+    if (!fs.existsSync(ready)) continue;
+    for (const name of fs.readdirSync(ready)) {
+      if (!VIDEO_RE.test(name)) continue;
+      if (want.has(name.toLowerCase())) return path.join(ready, name);
+      if (name.toLowerCase().startsWith(stem)) return path.join(ready, name);
+    }
   }
   return null;
+}
+
+function webDisplayPath(root: string, memberPath: string): string {
+  const web = resolveWebStill(root, memberPath);
+  if (!web) return memberPath;
+  return path.relative(root, web).split(path.sep).join("/");
+}
+
+function isKeyframeMember(member: MediaMember): boolean {
+  const rel = member.path || "";
+  return member.role === "keyframe" || /__kf\d+/i.test(path.basename(rel));
 }
 
 function catalogVideoIndex(works: Work[]): Map<string, { work: Work; member: MediaMember }> {
@@ -286,61 +301,64 @@ export function buildImageGroups(works: Work[]): ImageGroup[] {
 export function loadVideoBoard(): VideoBoard {
   const root = resolveDataRoot();
   const { catalog } = loadCatalog();
-  const works = catalog.works || [];
+  const works = filterWorksForDisplay(root, catalog.works || []);
   const assigns = loadAssignments(root);
   const source = videoSourceDir();
   const images = imageSourceDir();
   const byLegacy = catalogVideoIndex(works);
-  const stillLookup = catalogStillIndex(works);
-  const imageNames = images
-    ? listDirImages(images)
-    : [...new Set([...stillLookup.values()].map((s) => s.legacy_name))];
   const membership = loadImageMembership(root).membership;
   const imageItems: ImageItem[] = [];
-  const regroup = new Map<string, ImageGroup>();
-  for (const name of imageNames) {
-    const hit = stillLookup.get(name.toLowerCase());
-    let stillPath = hit?.path || name;
-    if (images && (!stillPath.includes("/") && !stillPath.includes("\\"))) {
-      stillPath = path.join(images, name);
-    } else if (images && !hit) {
-      stillPath = path.join(images, name);
-    }
-    const groupId = effectiveImageGroup(name, membership);
-    imageItems.push({
-      key: name,
-      original_name: name,
-      path: stillPath,
-      asset_id: hit?.asset_id || name,
-      assigned_group_id: groupId,
-    });
-    if (!groupId) continue;
-    let g = regroup.get(groupId);
-    if (!g) {
-      g = {
-        work_id: groupId,
-        year: hit?.year || "",
-        title: hit?.title || groupId,
-        stills: [],
-      };
-      regroup.set(groupId, g);
-    }
-    g.stills.push({
-      key: `${groupId}::${name}`,
-      asset_id: hit?.asset_id || name,
-      path: stillPath,
-      legacy_name: name,
-    });
+  const groupMap = new Map<string, ImageGroup>();
+  for (const work of works) {
+    const wid = work.work_id || "";
+    if (!wid) continue;
+    const year = work.creation_year?.value != null ? String(work.creation_year.value) : "";
+    const title = work.catalog?.title || wid;
+    groupMap.set(wid, { work_id: wid, year, title, stills: [] });
   }
-  const groups = [...regroup.values()];
+  for (const work of works) {
+    const wid = work.work_id || "";
+    if (!wid) continue;
+    for (const m of [...(work.members?.stills || []), ...(work.members?.framed || [])]) {
+      if (!m.path || VIDEO_RE.test(m.path) || isKeyframeMember(m)) continue;
+      const display = webDisplayPath(root, m.path);
+      const legacy = m.legacy_name || path.basename(m.path);
+      const key = `${wid}::${m.asset_id || legacy}::${m.path}`;
+      const assigned = Object.prototype.hasOwnProperty.call(membership, key)
+        ? membership[key]
+        : Object.prototype.hasOwnProperty.call(membership, legacy)
+          ? membership[legacy]
+          : wid;
+      const still = {
+        key,
+        asset_id: m.asset_id || legacy,
+        path: display,
+        legacy_name: legacy,
+      };
+      imageItems.push({
+        key,
+        original_name: legacy,
+        path: display,
+        asset_id: m.asset_id || legacy,
+        assigned_group_id: assigned,
+      });
+      if (assigned && groupMap.has(assigned)) {
+        groupMap.get(assigned)!.stills.push(still);
+      } else if (assigned && !groupMap.has(assigned)) {
+        groupMap.set(assigned, {
+          work_id: assigned,
+          year: "",
+          title: assigned,
+          stills: [still],
+        });
+      }
+    }
+  }
+  const groups = [...groupMap.values()].filter((g) => g.stills.length > 0);
   for (const g of groups) {
     g.stills.sort((a, b) => a.legacy_name.localeCompare(b.legacy_name, "en"));
   }
-  groups.sort((a, b) => {
-    const d = b.stills.length - a.stills.length;
-    if (d) return d;
-    return a.work_id.localeCompare(b.work_id, "en");
-  });
+  groups.sort((a, b) => a.work_id.localeCompare(b.work_id, "en"));
 
   const names = new Set<string>();
   if (source) {

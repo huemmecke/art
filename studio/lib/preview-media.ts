@@ -72,12 +72,24 @@ export function resolveAssetThumb(
   const candidates: string[] = [];
   for (const id of ids) {
     for (const v of [id, id.toUpperCase(), id.toLowerCase()]) {
-      for (const dir of ["thumb", "poster"]) {
+      for (const dir of ["thumb", "web", "poster"]) {
         for (const ext of [".webp", ".jpg", ".jpeg"]) {
           candidates.push(path.join(root, "derivatives", dir, `${v}${ext}`));
         }
       }
     }
+  }
+  return firstExisting(root, candidates);
+}
+
+/** Werkfoto-WebP unter derivatives/web/{stem}.webp — keine Video-Stills. */
+export function resolveWebStill(root: string, rel: string | null | undefined): string | null {
+  if (!rel || isVideoPath(rel)) return null;
+  const stem = path.basename(rel).replace(/\.[^.]+$/, "");
+  if (!stem || /__kf\d+$/i.test(stem)) return null;
+  const candidates: string[] = [];
+  for (const v of [stem, stem.toUpperCase(), stem.toLowerCase()]) {
+    candidates.push(path.join(root, "derivatives", "web", `${v}.webp`));
   }
   return firstExisting(root, candidates);
 }
