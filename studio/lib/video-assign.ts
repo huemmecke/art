@@ -306,35 +306,57 @@ export function loadVideoBoard(): VideoBoard {
   const source = videoSourceDir();
   const images = imageSourceDir();
   const byLegacy = catalogVideoIndex(works);
+  const membership = loadImageMembership(root).membership;
   const imageItems: ImageItem[] = [];
-  const groups: ImageGroup[] = [];
+  const groupMap = new Map<string, ImageGroup>();
   for (const work of works) {
     const wid = work.work_id || "";
     if (!wid) continue;
     const year = work.creation_year?.value != null ? String(work.creation_year.value) : "";
     const title = work.catalog?.title || wid;
-    const stills: ImageGroup["stills"] = [];
+    groupMap.set(wid, { work_id: wid, year, title, stills: [] });
+  }
+  for (const work of works) {
+    const wid = work.work_id || "";
+    if (!wid) continue;
     for (const m of [...(work.members?.stills || []), ...(work.members?.framed || [])]) {
       if (!m.path || VIDEO_RE.test(m.path) || isKeyframeMember(m)) continue;
       const display = webDisplayPath(root, m.path);
       const legacy = m.legacy_name || path.basename(m.path);
-      stills.push({
-        key: `${wid}::${m.asset_id || legacy}::${m.path}`,
+      const key = `${wid}::${m.asset_id || legacy}::${m.path}`;
+      const assigned = Object.prototype.hasOwnProperty.call(membership, key)
+        ? membership[key]
+        : Object.prototype.hasOwnProperty.call(membership, legacy)
+          ? membership[legacy]
+          : wid;
+      const still = {
+        key,
         asset_id: m.asset_id || legacy,
         path: display,
         legacy_name: legacy,
-      });
+      };
       imageItems.push({
-        key: `${wid}::${m.asset_id || legacy}::${m.path}`,
+        key,
         original_name: legacy,
         path: display,
         asset_id: m.asset_id || legacy,
-        assigned_group_id: wid,
+        assigned_group_id: assigned,
       });
+      if (assigned && groupMap.has(assigned)) {
+        groupMap.get(assigned)!.stills.push(still);
+      } else if (assigned && !groupMap.has(assigned)) {
+        groupMap.set(assigned, {
+          work_id: assigned,
+          year: "",
+          title: assigned,
+          stills: [still],
+        });
+      }
     }
-    if (!stills.length) continue;
-    stills.sort((a, b) => a.legacy_name.localeCompare(b.legacy_name, "en"));
-    groups.push({ work_id: wid, year, title, stills });
+  }
+  const groups = [...groupMap.values()].filter((g) => g.stills.length > 0);
+  for (const g of groups) {
+    g.stills.sort((a, b) => a.legacy_name.localeCompare(b.legacy_name, "en"));
   }
   groups.sort((a, b) => a.work_id.localeCompare(b.work_id, "en"));
 
