@@ -42,7 +42,6 @@ type BoardResponse = {
 };
 
 function mediaSrc(filePath: string, assetId?: string) {
-  if (filePath.startsWith("/")) return mediaUrl(filePath);
   return mediaUrl(filePath, { thumb: true, assetId });
 }
 

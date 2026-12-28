@@ -108,6 +108,13 @@ export async function GET(req: Request) {
       if (wantThumb && /\.(mov|mp4|m4v)$/i.test(abs)) {
         return new NextResponse(null, { status: 204 });
       }
+      if (!wantOriginal && !/\.(mov|mp4|m4v)$/i.test(abs)) {
+        const web = resolveWebStill(root, abs);
+        if (web) {
+          const webSize = fs.statSync(web).size;
+          return streamFile(web, "image/webp", webSize, null, "private, max-age=600");
+        }
+      }
       return streamFile(abs, type, size, parseRange(req.headers.get("range"), size), "private, max-age=60");
     }
     return NextResponse.json({ error: "bad path" }, { status: 400 });
