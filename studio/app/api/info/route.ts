@@ -54,12 +54,21 @@ export async function GET() {
     }
   }
   const previewDir = `${dataRoot}/derivatives/preview`;
+  const webDir = `${dataRoot}/derivatives/web`;
   let previewCount = 0;
+  let webCount = 0;
   try {
     if (fs.existsSync(previewDir)) {
       previewCount = fs
         .readdirSync(previewDir)
         .filter((n) => /\.(webp|jpe?g)$/i.test(n)).length;
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    if (fs.existsSync(webDir)) {
+      webCount = fs.readdirSync(webDir).filter((n) => /\.webp$/i.test(n)).length;
     }
   } catch {
     /* ignore */
@@ -75,6 +84,8 @@ export async function GET() {
     work_count: workCount,
     asset_count: assetCount,
     preview_count: previewCount,
+    web_count: webCount,
+    web_dir: webDir,
     demo,
     plan_path: PLAN_PATH,
     studio_root: STUDIO_ROOT,

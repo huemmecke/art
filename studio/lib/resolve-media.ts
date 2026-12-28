@@ -53,6 +53,14 @@ export function resolveMediaFile(root: string, rel: string): string | null {
   const readyDir = path.join(root, "work", "ready");
   const candidates: string[] = [];
 
+  // Werkfotos: WebP aus derivatives/web, nicht die Master in work/ready
+  if (!/\.(mov|mp4|m4v)$/i.test(base) && !/__kf\d+\./i.test(base)) {
+    const stem = base.replace(/\.[^.]+$/, "");
+    if (stem) {
+      candidates.push(path.join(root, "derivatives", "web", `${stem}.webp`));
+    }
+  }
+
   if (path.isAbsolute(rel) && underRoot(root, rel)) {
     candidates.push(rel);
   }

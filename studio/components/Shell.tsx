@@ -11,6 +11,7 @@ type Info = {
   work_count?: number;
   asset_count?: number;
   preview_count?: number;
+  web_count?: number;
   demo?: boolean;
 };
 
@@ -103,7 +104,13 @@ export function Shell({
             {typeof info?.asset_count === "number" ? (
               <> · Assets: <strong>{info.asset_count}</strong></>
             ) : null}
-            {typeof info?.preview_count === "number" ? (
+            {typeof info?.web_count === "number" ? (
+              <>
+                <br />
+                WebP-Bilder: <strong>{info.web_count}</strong>
+                {info.web_count === 0 ? " ← export_image_webp.py" : ""}
+              </>
+            ) : typeof info?.preview_count === "number" ? (
               <>
                 <br />
                 WebP-Previews: <strong>{info.preview_count}</strong>
